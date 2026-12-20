@@ -49,11 +49,11 @@ case "${1:-}" in
       docker rm -f "$NAME" >/dev/null
     fi
     docker run -d --name "$NAME" --restart unless-stopped "${run_args[@]}" "$IMAGE" \
-      bash -lc 'scripts/run-autonomo.sh --resta-attivo'
+      bash -lc 'bash scripts/run-autonomo.sh --resta-attivo'
     echo "Avviato. Segui con: scripts/avvia-container.sh log"
     ;;
   prova)
-    docker run --rm "${run_args[@]}" "$IMAGE" bash -lc 'scripts/run-autonomo.sh --dry-run --simula-limite --giri 30 && shellcheck scripts/*.sh'
+    docker run --rm "${run_args[@]}" "$IMAGE" bash -lc 'bash scripts/run-autonomo.sh --dry-run --simula-limite --giri 30 && shellcheck scripts/*.sh'
     ;;
   guarda)
     shift

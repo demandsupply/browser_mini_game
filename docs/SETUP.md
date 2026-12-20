@@ -70,7 +70,7 @@ git push --dry-run origin main    # deve rispondere "Everything up-to-date"
 
 ## 7. Prova a vuoto (container)
 ```bash
-scripts/run-autonomo.sh --dry-run --simula-limite --giri 30
+bash scripts/run-autonomo.sh --dry-run --simula-limite --giri 30
 shellcheck scripts/*.sh
 exit
 ```
