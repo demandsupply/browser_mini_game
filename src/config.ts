@@ -48,3 +48,25 @@ export const SAVE = {
 
 /** GDD 5.1: audio defaults. */
 export const AUDIO_DEFAULTS = { music: 0.5, sfx: 0.7 } as const;
+
+/** GDD 7.4 / 8.6: multi-tab protocol (PIANO 1.4, F05). */
+export const TABS = {
+  channel: 'still-here',
+  busKey: 'still-here.bus',
+  heartbeatMs: 1000,
+  duplicateWindowMs: 1500,
+  closedAfterMs: 90000,
+  seenIds: 256,
+} as const;
+
+/** PIANO 1.5: session keys. */
+export const SESSION = { key: 'still-here.session', lastHideKey: 'still-here.lastHide' } as const;
+
+/** Browser services tuning. */
+export const SERVICES = { resizeDebounceMs: 100, probeKey: 'still-here.probe' } as const;
+
+/** GDD 9.2: CSS of the console messages. */
+export const CONSOLE_STYLES = {
+  pip: 'font-family: monospace; color: #ffd23f; background: #2b1d0e; padding: 2px 4px;',
+  marco: 'font-family: monospace; color: #7fdbca; background: #0b0f14; padding: 2px 4px;',
+} as const;
