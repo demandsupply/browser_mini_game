@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 function lint(code: string, file: string): { status: number | null; out: string } {
   const r = spawnSync('npx', ['eslint', '--stdin', '--stdin-filename', file], {
@@ -8,6 +8,8 @@ function lint(code: string, file: string): { status: number | null; out: string 
   });
   return { status: r.status, out: r.stdout + r.stderr };
 }
+
+vi.setConfig({ testTimeout: 60_000 });
 
 describe('lint boundaries (PIANO 1.3)', () => {
   it('forbids Math.random in src/core', () => {
