@@ -31,6 +31,9 @@ ENV DISABLE_AUTOUPDATER=1 \
 
 # /workspace/node_modules must exist and belong to pwuser here: the named volume mounted on it
 # copies this ownership the first time, otherwise it would be owned by root and npm ci would fail.
+# The project folder is bind-mounted from the host with a different owner: trust it system-wide.
+RUN git config --system --add safe.directory /workspace
+
 RUN mkdir -p /workspace/node_modules /home/pwuser/.claude /home/pwuser/.config/gh \
  && chown -R pwuser:pwuser /workspace /home/pwuser
 
