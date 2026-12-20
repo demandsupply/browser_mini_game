@@ -40,7 +40,9 @@ export default tseslint.config(
   {
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        projectService: {
+          allowDefaultProject: ['src/core/__lint_fixture__.ts', 'src/scenes/__lint_fixture__.ts'],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
