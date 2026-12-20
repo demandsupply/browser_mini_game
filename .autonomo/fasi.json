@@ -1,0 +1,350 @@
+{
+  "versione": 1,
+  "fasi": [
+    {
+      "id": "F01",
+      "titolo": "Setup e tooling",
+      "titolo_en": "project setup and tooling",
+      "mini_piano": false,
+      "dipende_da": []
+    },
+    {
+      "id": "F02",
+      "titolo": "Nucleo puro: stepper, eventi, input, salvataggio",
+      "titolo_en": "pure core: stepper, events, input, save",
+      "mini_piano": false,
+      "dipende_da": [
+        "F01"
+      ]
+    },
+    {
+      "id": "F03",
+      "titolo": "Testi: estrattore dal GDD e i18n",
+      "titolo_en": "text extraction from GDD and i18n",
+      "mini_piano": false,
+      "dipende_da": [
+        "F01"
+      ]
+    },
+    {
+      "id": "F04",
+      "titolo": "Fisica e mappe",
+      "titolo_en": "physics and maps",
+      "mini_piano": false,
+      "dipende_da": [
+        "F02"
+      ]
+    },
+    {
+      "id": "F05",
+      "titolo": "Servizi del browser",
+      "titolo_en": "browser services",
+      "mini_piano": true,
+      "dipende_da": [
+        "F02"
+      ]
+    },
+    {
+      "id": "F06",
+      "titolo": "Grafica: sprite e texture",
+      "titolo_en": "graphics: sprites and textures",
+      "mini_piano": false,
+      "dipende_da": [
+        "F03",
+        "F04",
+        "F05"
+      ]
+    },
+    {
+      "id": "F06B",
+      "titolo": "Shell Phaser, stage DOM e API di test",
+      "titolo_en": "Phaser shell, DOM stage and test API",
+      "mini_piano": false,
+      "dipende_da": [
+        "F06"
+      ]
+    },
+    {
+      "id": "F07",
+      "titolo": "Onboarding, menu e impostazioni",
+      "titolo_en": "onboarding, menus and settings",
+      "mini_piano": false,
+      "dipende_da": [
+        "F06B"
+      ]
+    },
+    {
+      "id": "F07B",
+      "titolo": "Overlay comuni e reset",
+      "titolo_en": "common overlays and reset",
+      "mini_piano": false,
+      "dipende_da": [
+        "F07"
+      ]
+    },
+    {
+      "id": "F08",
+      "titolo": "Audio",
+      "titolo_en": "audio engine and themes",
+      "mini_piano": false,
+      "dipende_da": [
+        "F07B"
+      ]
+    },
+    {
+      "id": "F09",
+      "titolo": "Dialoghi, fumetti e finestra del nome",
+      "titolo_en": "dialogues, bubbles and name prompt",
+      "mini_piano": false,
+      "dipende_da": [
+        "F07B",
+        "F08"
+      ]
+    },
+    {
+      "id": "F09B",
+      "titolo": "Suggerimenti, console e note",
+      "titolo_en": "hints, console and notes",
+      "mini_piano": false,
+      "dipende_da": [
+        "F09"
+      ]
+    },
+    {
+      "id": "F10",
+      "titolo": "GlitchDirector ed effetti di base",
+      "titolo_en": "glitch director and base effects",
+      "mini_piano": false,
+      "dipende_da": [
+        "F06B"
+      ]
+    },
+    {
+      "id": "F11",
+      "titolo": "Livello 1",
+      "titolo_en": "level 1",
+      "mini_piano": false,
+      "dipende_da": [
+        "F09B",
+        "F10"
+      ]
+    },
+    {
+      "id": "F12",
+      "titolo": "Livello 2",
+      "titolo_en": "level 2",
+      "mini_piano": true,
+      "dipende_da": [
+        "F11"
+      ]
+    },
+    {
+      "id": "F13",
+      "titolo": "Livello 3",
+      "titolo_en": "level 3",
+      "mini_piano": true,
+      "dipende_da": [
+        "F12"
+      ]
+    },
+    {
+      "id": "F14",
+      "titolo": "Livello 4",
+      "titolo_en": "level 4",
+      "mini_piano": true,
+      "dipende_da": [
+        "F13"
+      ]
+    },
+    {
+      "id": "F15",
+      "titolo": "Livello 5",
+      "titolo_en": "level 5",
+      "mini_piano": true,
+      "dipende_da": [
+        "F14"
+      ]
+    },
+    {
+      "id": "F16",
+      "titolo": "Livello 6 parte A: due schede",
+      "titolo_en": "level 6 part A: two tabs logic",
+      "mini_piano": true,
+      "dipende_da": [
+        "F15"
+      ]
+    },
+    {
+      "id": "F17",
+      "titolo": "Livello 6 parte B: scena e bot",
+      "titolo_en": "level 6 part B: scene and bots",
+      "mini_piano": false,
+      "dipende_da": [
+        "F16"
+      ]
+    },
+    {
+      "id": "F18",
+      "titolo": "Livello 7 parte A: eco deterministiche",
+      "titolo_en": "level 7 part A: deterministic echoes",
+      "mini_piano": true,
+      "dipende_da": [
+        "F04",
+        "F17"
+      ]
+    },
+    {
+      "id": "F19",
+      "titolo": "Livello 7 parte B: scena e bot",
+      "titolo_en": "level 7 part B: scene and bots",
+      "mini_piano": false,
+      "dipende_da": [
+        "F18"
+      ]
+    },
+    {
+      "id": "F20",
+      "titolo": "Livello 8 parte A: righe di codice e console",
+      "titolo_en": "level 8 part A: code lines and console",
+      "mini_piano": false,
+      "dipende_da": [
+        "F19"
+      ]
+    },
+    {
+      "id": "F21",
+      "titolo": "Livello 8 parte B: commenti, ritratto, bot",
+      "titolo_en": "level 8 part B: comments, portrait, bots",
+      "mini_piano": false,
+      "dipende_da": [
+        "F20"
+      ]
+    },
+    {
+      "id": "F22",
+      "titolo": "Livello 9 parte A: stanze, Re Bullone, stanza 1",
+      "titolo_en": "level 9 part A: rooms, King Bolt, room 1",
+      "mini_piano": true,
+      "dipende_da": [
+        "F21"
+      ]
+    },
+    {
+      "id": "F23",
+      "titolo": "Livello 9 parte B: stanze 2 e 3",
+      "titolo_en": "level 9 part B: rooms 2 and 3",
+      "mini_piano": false,
+      "dipende_da": [
+        "F22"
+      ]
+    },
+    {
+      "id": "F24",
+      "titolo": "Livello 9, parte C: stanze 4 e 5",
+      "titolo_en": "level 9 part C: rooms 4 and 5",
+      "mini_piano": false,
+      "dipende_da": [
+        "F23"
+      ]
+    },
+    {
+      "id": "F24B",
+      "titolo": "Livello 9, parte D: stanza 6 e bot completo",
+      "titolo_en": "level 9 part D: room 6 and full bot",
+      "mini_piano": false,
+      "dipende_da": [
+        "F24"
+      ]
+    },
+    {
+      "id": "F25",
+      "titolo": "Livello 10 e rilevamento della chiusura",
+      "titolo_en": "level 10 and tab close detection",
+      "mini_piano": true,
+      "dipende_da": [
+        "F24B"
+      ]
+    },
+    {
+      "id": "F26",
+      "titolo": "Post-partita e reset",
+      "titolo_en": "post-game and reset",
+      "mini_piano": false,
+      "dipende_da": [
+        "F25"
+      ]
+    },
+    {
+      "id": "F26B",
+      "titolo": "Note, console complete e chiavi non usate",
+      "titolo_en": "notes, full console and unused keys",
+      "mini_piano": false,
+      "dipende_da": [
+        "F26"
+      ]
+    },
+    {
+      "id": "F27",
+      "titolo": "Rifinitura visiva: palette, sfondi e animazioni",
+      "titolo_en": "visual polish: palettes, backgrounds and animations",
+      "mini_piano": false,
+      "dipende_da": [
+        "F26B"
+      ]
+    },
+    {
+      "id": "F27B",
+      "titolo": "Screenshot di riferimento e revisione visiva",
+      "titolo_en": "reference screenshots and visual review",
+      "mini_piano": false,
+      "dipende_da": [
+        "F27"
+      ]
+    },
+    {
+      "id": "F28",
+      "titolo": "Rifinitura audio e mix",
+      "titolo_en": "audio polish and mix",
+      "mini_piano": false,
+      "dipende_da": [
+        "F27B"
+      ]
+    },
+    {
+      "id": "F29",
+      "titolo": "Performance e accessibilità",
+      "titolo_en": "performance and accessibility",
+      "mini_piano": false,
+      "dipende_da": [
+        "F28"
+      ]
+    },
+    {
+      "id": "F30",
+      "titolo": "Partita completa su tre browser",
+      "titolo_en": "full playthrough on three browsers",
+      "mini_piano": false,
+      "dipende_da": [
+        "F29"
+      ]
+    },
+    {
+      "id": "F31",
+      "titolo": "Documentazione e materiali",
+      "titolo_en": "documentation and materials",
+      "mini_piano": false,
+      "dipende_da": [
+        "F30"
+      ]
+    },
+    {
+      "id": "F32",
+      "titolo": "Pubblicazione e report finale",
+      "titolo_en": "release and final report",
+      "mini_piano": false,
+      "dipende_da": [
+        "F31"
+      ]
+    }
+  ]
+}

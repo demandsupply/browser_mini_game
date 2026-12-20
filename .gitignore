@@ -1,0 +1,22 @@
+node_modules/
+dist/
+dist-test/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.vite/
+*.log
+.autonomo/log/
+.autonomo/dry-run/
+.autonomo/.lock
+.autonomo/STOP
+.autonomo/tentativi-finali
+.autonomo/ultimo-verify.json
+.env.local
+.DS_Store
+Thumbs.db
+
+# Planning inputs kept only locally (not part of the kit)
+PROMPT-PIANO.md
+Sono ancora qui - sintesi.md

@@ -1,0 +1,7 @@
+# ADR 0002 — Le meccaniche del browser dietro interfacce
+
+- **Stato:** accettata (2026-12-20, pianificazione)
+- **Contesto:** il gioco usa titolo della scheda, favicon, console, più schede, visibilità, ridimensionamento, storage, tipo di navigazione e chiusura della scheda. Queste API sono globali, difficili da testare e si comportano in modo diverso tra browser.
+- **Decisione:** ogni API "meta" è un servizio con un'interfaccia in `src/services/types.ts`, un'implementazione reale (`*.browser.ts`) e una finta (`*.fake.ts`) controllabile dai test. La logica di gioco riceve un oggetto `Services` e non tocca mai le API globali (regola ESLint). La comunicazione tra schede usa `BroadcastChannel` con ripiego automatico sull'evento `storage`. "Guardato" si calcola da visibilità + messaggi `looking` tra schede, non dal focus della finestra. La chiusura della scheda si deduce **al caricamento successivo** (tipo di navigazione e `sessionStorage`), senza dipendere da `beforeunload`/`pagehide`.
+- **Conseguenze:** la logica dei livelli 3-10 è testabile in Node con più "schede" finte collegate; i test e2e verificano solo l'integrazione reale. Ogni meccanica ha un ripiego dichiarato nel GDD che si attiva per rilevamento di funzionalità, mai per user agent.
+- **Alternative scartate:** chiamare le API direttamente dalle scene Phaser (non testabile); `window.open` per la seconda scheda (bloccabile come popup: si usa un link `target="_blank"` cliccato dall'utente); `beforeunload` per il finale (inaffidabile, e mostra un dialogo di conferma).
