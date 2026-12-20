@@ -12,7 +12,7 @@ I comandi indicati con **(host)** si eseguono sul tuo computer, in **Git Bash** 
 
 ## 1. Crea il repository GitHub vuoto
 1. Apri https://github.com/new.
-2. Nome del repository: `sono-ancora-qui`. Visibilità: **Public** (serve per GitHub Pages gratuito; il progetto è da portfolio, vedi ADR 0004).
+2. Nome del repository: `browser-mini-game`. Visibilità: **Public** (serve per GitHub Pages gratuito; il progetto è da portfolio, vedi ADR 0004).
 3. **Non** aggiungere README, `.gitignore` né licenza (il repository deve essere vuoto).
 4. Clicca "Create repository".
 
@@ -28,7 +28,7 @@ git commit --amend --reset-author --no-edit
 ```
 Poi collega il remote e spingi:
 ```bash
-git remote add origin https://github.com/<TUO-UTENTE>/sono-ancora-qui.git
+git remote add origin https://github.com/<TUO-UTENTE>/browser-mini-game.git
 git push -u origin main
 ```
 
@@ -92,7 +92,7 @@ Lo script parte in background nel container `sono-ancora-qui-autonomo`, con riav
 | Decisioni prese dagli agenti | `docs/DECISIONI.md` |
 | Review delle fasi | `.autonomo/review/` |
 | Avanzamento su GitHub | tab **Commits** e **Tags** (`fase-F01`, `fase-F02`, …) del repository |
-| Fine | il file `docs/REPORT-FINALE.md` e il tag `v1.0.0`; il gioco su `https://<TUO-UTENTE>.github.io/sono-ancora-qui/` |
+| Fine | il file `docs/REPORT-FINALE.md` e il tag `v1.0.0`; il gioco su `https://<TUO-UTENTE>.github.io/browser-mini-game/` |
 
 Le pause per i limiti d'uso del Pro sono normali: nel log compare "Attesa di … per: limite". Lo script riprende da solo, anche dopo giorni.
 
