@@ -9,6 +9,7 @@
 #   avvia     start the autonomous run in the background (restarts automatically after a reboot)
 #   prova     run the dry-run inside the container
 #   log       follow the run log
+#   guarda    follow live what Claude and its subagents are doing (--tutto: replay the last 30 min)
 #   stato     print the current state
 #   ferma     stop gracefully at the end of the current step (creates .autonomo/STOP)
 #   riprendi  remove .autonomo/STOP and start again
@@ -53,6 +54,10 @@ case "${1:-}" in
     ;;
   prova)
     docker run --rm "${run_args[@]}" "$IMAGE" bash -lc 'scripts/run-autonomo.sh --dry-run --simula-limite --giri 30 && shellcheck scripts/*.sh'
+    ;;
+  guarda)
+    shift
+    docker exec -it "$NAME" node scripts/guarda.mjs "$@"
     ;;
   log)
     docker logs -f "$NAME"

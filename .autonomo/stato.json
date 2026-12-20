@@ -1,16 +1,16 @@
 {
   "versione": 1,
   "fase": "F01",
-  "passo": "inizio",
+  "passo": "chiusura",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
-  "giri_fase": 0,
+  "giri_fase": 5,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": null,
+  "ultimo_esito": "verify:full verde in verifica-finale",
   "fasi_completate": [],
   "fasi_saltate": [],
   "quarantene": [],
@@ -19,5 +19,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": null
+  "aggiornato": "2026-12-20T16:21:53.967Z"
 }

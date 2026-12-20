@@ -223,6 +223,12 @@ switch (cmd) {
     break;
   default:
     console.error(`comando sconosciuto: ${cmd ?? '(nessuno)'}`);
-    console.error(fs.readFileSync(path.resolve(import.meta.dirname ?? '.', 'stato.mjs'), 'utf8').split('\n').slice(1, 13).join('\n'));
+    console.error(
+      fs
+        .readFileSync(path.resolve(import.meta.dirname ?? '.', 'stato.mjs'), 'utf8')
+        .split('\n')
+        .slice(1, 13)
+        .join('\n'),
+    );
     process.exit(2);
 }

@@ -40,6 +40,10 @@ MAX_GIRI_SENZA_PROGRESSO=3
 MAX_GIRI_FASE_RIPIEGO=40
 MAX_GIRI_FASE_SALTO=60
 MAX_TENTATIVI_FINALI=3
+INATTIVO_MIN="${INATTIVO_MIN:-15}"  # minutes with no transcript writes and no child process: the step is hung
+TRANSCRIPT_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
+# One step per process: no self-scheduling, no questions, no plan mode.
+STRUMENTI_VIETATI=(ScheduleWakeup CronCreate CronDelete CronList RemoteTrigger PushNotification AskUserQuestion EnterPlanMode ExitPlanMode)
 GIRO_BREVE_S=60   # a successful step this short that changes nothing is suspicious (hidden limit)
 
 mkdir -p "$LOG_DIR"
@@ -180,8 +184,40 @@ esegui_giro() {
       --model sonnet \
       --fallback-model haiku \
       --dangerously-skip-permissions \
+      --disallowedTools "${STRUMENTI_VIETATI[@]}" \
       --output-format json \
-      > "$out" 2>&1
+      > "$out" 2>&1 &
+  local tpid=$! rc=0
+  sorveglia_giro "$tpid"
+  wait "$tpid" || rc=$?
+  if [[ -f "$LOG_DIR/.giro-inattivo" ]]; then
+    rm -f "$LOG_DIR/.giro-inattivo"
+    return 125
+  fi
+  return "$rc"
+}
+
+# Watchdog: claude -p sometimes stays alive after its final answer (seen with background subagents).
+# If no transcript has been written for INATTIVO_MIN minutes and claude has no child process
+# (so no long command such as verify:full is running), stop the step.
+sorveglia_giro() {
+  local tpid="$1" cpid
+  while kill -0 "$tpid" 2>/dev/null; do
+    sleep 60
+    kill -0 "$tpid" 2>/dev/null || break
+    cpid="$(pgrep -P "$tpid" | head -n 1 || true)"
+    [[ -n "$cpid" ]] || continue
+    if pgrep -P "$cpid" >/dev/null 2>&1; then
+      continue
+    fi
+    if [[ -n "$(find "$TRANSCRIPT_DIR" -name '*.jsonl' -mmin "-$INATTIVO_MIN" -print -quit 2>/dev/null)" ]]; then
+      continue
+    fi
+    log "Giro inattivo da $INATTIVO_MIN min (claude non scrive e non ha processi figli): lo interrompo"
+    touch "$LOG_DIR/.giro-inattivo"
+    kill "$cpid" 2>/dev/null || true
+    break
+  done
 }
 
 ha_origin() {
@@ -328,6 +364,7 @@ main() {
       classe="ok"
     fi
     if [[ "$rc" -eq 124 || "$rc" -eq 137 ]]; then classe="timeout"; fi
+    if [[ "$rc" -eq 125 ]]; then classe="inattivo"; fi
     if [[ "$classe" == "ok" && "$rc" -ne 0 ]]; then classe="crash"; fi
 
     # The orchestrator may have corrupted the state: restore the backup.
@@ -374,7 +411,7 @@ main() {
     esac
 
     # Anti-blocking bookkeeping (only when the step really ran).
-    if [[ "$classe" == "ok" || "$classe" == "crash" || "$classe" == "timeout" ]]; then
+    if [[ "$classe" == "ok" || "$classe" == "crash" || "$classe" == "timeout" || "$classe" == "inattivo" ]]; then
       if [[ "$(stato get fase)" == "$fase_prima" ]]; then
         local giri_fase
         giri_fase="$(stato incrementa giri_fase)"

@@ -38,5 +38,7 @@ Co-Authored-By: Claude Sonnet <noreply@anthropic.com>
 ```
 
 ## 4. Termina
+
+Dopo la riga `ESITO` il giro è finito: termina subito. Non programmare risvegli, timer o controlli futuri e non eseguire il passo successivo. Il giro dopo lo lancia lo script.
 L'ultima riga della tua risposta deve essere esattamente una riga così (JSON su una riga):
 `ESITO: {"fase":"FNN","passo_eseguito":"...","nuovo_passo":"...","esito":"ok|rosso|errore","nota":"..."}`

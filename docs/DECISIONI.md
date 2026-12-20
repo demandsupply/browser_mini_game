@@ -116,3 +116,28 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 
 ## Decisioni degli agenti
 (da qui in poi, in ordine)
+
+## D-021 — Rimosso `frame-ancestors` dal meta CSP
+- Data: 2026-12-20 · Fase: F01 · Tipo: autonoma
+- Contesto: PIANO §2.4 elenca `frame-ancestors 'self'` nel meta CSP "per documentazione", ma Chromium lo segnala come errore in console, e `boot.spec.ts` richiede zero errori in console.
+- Decisione: `frame-ancestors` non è nel meta di `index.html`; le altre direttive sono identiche al PIANO.
+- Motivazione: il browser lo ignora comunque nel meta; il requisito "nessun errore in console" prevale. L'anti-framing resta gestito dal rilevamento `isFramed()` (schermata `iframe`).
+- Conseguenze: `index.html`. `check-prod` verifica solo la presenza del meta CSP.
+
+## D-022 — Vite 8 usa Rolldown: `rolldownOptions` e `codeSplitting` al posto di `manualChunks`
+- Data: 2026-12-20 · Fase: F01 · Tipo: autonoma
+- Contesto: in Vite 8.4.4 `build.rollupOptions` e `output.manualChunks` sono deprecati e ESLint (`no-deprecated`) li rifiuta.
+- Decisione: chunk `phaser` separato con `build.rolldownOptions.output.codeSplitting.groups` (test su `node_modules/phaser`). Stesso effetto del `manualChunks` richiesto.
+- Conseguenze: `vite.config.ts`; `check-bundle.mjs` riconosce il chunk dal prefisso `phaser` del nome file.
+
+## D-023 — `vite preview` con `--bypass-lock` nei `webServer` di Playwright
+- Data: 2026-12-20 · Fase: F01 · Tipo: autonoma
+- Contesto: Vite 8 impedisce due `vite preview` dello stesso progetto (porte 4173 e 4174 richieste insieme da PIANO F01).
+- Decisione: entrambi i comandi usano `--strictPort --bypass-lock`.
+- Conseguenze: `playwright.config.ts`.
+
+## D-024 — Dipendenze, ESLint e prettier di F01
+- Data: 2026-12-20 · Fase: F01 · Tipo: autonoma
+- Decisione: versioni esatte come da PIANO; font `@fontsource/press-start-2p` e `@fontsource/vt323` 5.3.1 (ultima disponibile). Dev-dependencies aggiunte e non elencate nel PIANO: `@eslint/js@10.0.1` (config base ESLint) e `@types/node@22.20.8` (tipi per script e config). I file `.mjs`/`.js` usano ESLint senza type-check (globali Node dichiarati a mano, niente pacchetto `globals`). I confini di §1.3 sono già nella config ESLint (verranno testati in F02). `.prettierignore` esclude `docs/`, `*.md`, `.claude`, `.autonomo`. `scripts/guarda.mjs` e `scripts/stato.mjs` sono stati solo formattati/corretti per il lint, senza cambiare il comportamento. `check-i18n.mjs` è lo scheletro previsto; `estrai-testi.mjs` arriva in F03. `prod-smoke.spec.ts` controlla che `?level=5` resti inerte (nessun errore, nessuna API di test).
+- Motivazione: far passare il quality gate su un gioco vuoto.
+- Conseguenze: `package.json`, `eslint.config.js`, `.prettierignore`, `scripts/*`.
