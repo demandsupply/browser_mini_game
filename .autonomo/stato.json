@@ -1,7 +1,7 @@
 {
   "versione": 1,
-  "fase": "F01",
-  "passo": "chiusura",
+  "fase": "F02",
+  "passo": "inizio",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
@@ -10,8 +10,10 @@
   "giri_fase": 5,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "verify:full verde in verifica-finale",
-  "fasi_completate": [],
+  "ultimo_esito": "orchestratore: chiusura F01 (squash, tag fase-F01)",
+  "fasi_completate": [
+    "F01"
+  ],
   "fasi_saltate": [],
   "quarantene": [],
   "deploy": {
@@ -19,5 +21,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-20T16:21:53.967Z"
+  "aggiornato": "2026-12-20T16:24:31.256Z"
 }
