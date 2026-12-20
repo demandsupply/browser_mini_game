@@ -33,7 +33,6 @@ run_args=(
   --volume "${MODULES_VOLUME}:/workspace/node_modules"
   --workdir /workspace
   --ipc=host
-  --init
 )
 
 case "${1:-}" in
@@ -53,7 +52,7 @@ case "${1:-}" in
     echo "Avviato. Segui con: scripts/avvia-container.sh log"
     ;;
   prova)
-    docker run --rm "${run_args[@]}" "$IMAGE" bash -lc 'scripts/run-autonomo.sh --dry-run --simula-limite --giri 30 \&\& shellcheck scripts/*.sh'
+    docker run --rm "${run_args[@]}" "$IMAGE" bash -lc 'scripts/run-autonomo.sh --dry-run --simula-limite --giri 30 && shellcheck scripts/*.sh'
     ;;
   log)
     docker logs -f "$NAME"
