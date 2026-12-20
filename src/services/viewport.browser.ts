@@ -15,6 +15,13 @@ export function createViewportService(deps: ViewportDeps): ViewportService {
     size,
     screenAvail: () => ({ w: win.screen.availWidth, h: win.screen.availHeight }),
     isFullscreen: () => (doc.fullscreenElement ?? null) !== null,
+    isTouchOnly() {
+      try {
+        return !win.matchMedia('(pointer: fine)').matches && win.matchMedia('(pointer: coarse)').matches;
+      } catch {
+        return false;
+      }
+    },
     onResize(h) {
       let cancel: (() => void) | null = null;
       const fn = (): void => {

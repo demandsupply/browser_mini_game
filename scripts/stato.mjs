@@ -203,6 +203,17 @@ switch (cmd) {
   case 'registra': {
     // registra <giro> <classe> <exit> <attesa_s> <passo_prima> <esito_json_or_empty>
     const [giro, classe, exit, attesa, prima, esito] = rest;
+    // Guard: a new phase must be the first one of fasi.json not yet completed or skipped.
+    if (s.passo === 'inizio' && !s.finito) {
+      const done = new Set([...s.fasi_completate, ...s.fasi_saltate]);
+      const pending = phases().find((f) => !done.has(f.id));
+      if (pending && pending.id !== s.fase) {
+        console.error(`fase corretta: ${s.fase} -> ${pending.id} (prima fase non completata in fasi.json)`);
+        s.fase = pending.id;
+        s.ultimo_errore = `fase successiva corretta dallo script: ${pending.id}`;
+        write(s);
+      }
+    }
     const line = {
       giro: Number(giro),
       ora: new Date().toISOString(),

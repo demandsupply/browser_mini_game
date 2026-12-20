@@ -1,16 +1,21 @@
+import './styles/ui.css';
+import type { TestOptions } from './app';
 import { createBrowserServices } from './services';
 
 const services = createBrowserServices();
-const stage = document.querySelector<HTMLElement>('#stage');
 
 async function boot(): Promise<void> {
+  let test: TestOptions | null = null;
+  let attach: ((app: import('./app').App) => void) | null = null;
   if (import.meta.env.VITE_TEST_API === '1') {
-    const { install } = await import('./testing/test-api');
-    if (install({ services }) === 'diag') return;
+    const api = await import('./testing/test-api');
+    if (api.install({ services }) === 'diag') return;
+    test = api.readTestOptions(services);
+    attach = api.attach;
   }
-  if (stage) {
-    stage.textContent = 'Caricamento...';
-  }
+  const { startApp } = await import('./app');
+  const app = startApp({ services, test });
+  attach?.(app);
 }
 
 void boot();

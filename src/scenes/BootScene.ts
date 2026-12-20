@@ -6,9 +6,9 @@ export const BOOT_SCENE_KEY = 'Boot';
 
 /** Loads the fonts, creates every generated texture, then starts the next scene. */
 export class BootScene extends Phaser.Scene {
-  private readonly next: string;
+  private readonly next: string | (() => string);
 
-  constructor(next: string) {
+  constructor(next: string | (() => string)) {
     super(BOOT_SCENE_KEY);
     this.next = next;
   }
@@ -16,7 +16,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     void loadFonts().then(() => {
       createAllTextures(this.textures);
-      this.scene.start(this.next);
+      this.scene.start(typeof this.next === 'function' ? this.next() : this.next);
     });
   }
 }

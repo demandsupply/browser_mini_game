@@ -41,5 +41,6 @@ export function createNavigationService(deps: NavDeps = {}): NavigationService {
       }
     },
     href: () => loc.href,
+    language: () => win.navigator.language,
   };
 }

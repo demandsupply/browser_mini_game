@@ -1,0 +1,16 @@
+import type { Room } from '../game/test-room';
+import type { TitleFrame } from '../game/title-schedule';
+import type { I18n } from '../i18n/i18n';
+
+/** What the Phaser scenes read from the application (they decide nothing). */
+export interface SceneBridge {
+  readonly i18n: I18n;
+  /** Ticks run so far (drives purely cosmetic animation). */
+  ticks(): number;
+  titleFrame(): TitleFrame;
+  room(): Room;
+  /** Called by every scene once its objects exist. */
+  sceneReady(key: string): void;
+  /** Called on each rendered frame with the elapsed real time (ms): drives the fixed stepper. */
+  frame(deltaMs: number): void;
+}

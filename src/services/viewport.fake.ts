@@ -5,17 +5,20 @@ export interface FakeViewport extends ViewportService {
   resize(w: number, h: number): void;
   setScreenAvail(w: number, h: number): void;
   setFullscreen(on: boolean): void;
+  setTouchOnly(on: boolean): void;
 }
 
 export function createFakeViewport(size: Size = { w: 1280, h: 720 }): FakeViewport {
   let current = { ...size };
   let avail = { ...size };
   let fullscreen = false;
+  let touchOnly = false;
   const handlers = new Set<(s: Size) => void>();
   return {
     size: () => ({ ...current }),
     screenAvail: () => ({ ...avail }),
     isFullscreen: () => fullscreen,
+    isTouchOnly: () => touchOnly,
     onResize(h) {
       handlers.add(h);
       return () => handlers.delete(h);
@@ -29,6 +32,9 @@ export function createFakeViewport(size: Size = { w: 1280, h: 720 }): FakeViewpo
     },
     setFullscreen(on) {
       fullscreen = on;
+    },
+    setTouchOnly(on) {
+      touchOnly = on;
     },
   };
 }

@@ -1,0 +1,210 @@
+/* Page and stage (GDD 4.5, 4.6) */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  background: repeating-conic-gradient(#000080 0% 25%, #00006a 0% 50%) 50% / 16px 16px;
+  font-family: VT323, monospace;
+  color: #000;
+}
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1024px;
+  height: 640px;
+  transform-origin: center center;
+  background: #000;
+}
+.stage-header {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1024px;
+  height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  background: #c0c0c0;
+  border-top: 2px solid #fff;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #808080;
+  border-right: 2px solid #808080;
+}
+.stage-header-title {
+  flex: 1;
+  font-family: '"Press Start 2P"', monospace;
+  font-size: 16px;
+  color: #000080;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage-header-counter {
+  font-size: 18px;
+}
+.stage-header-tools {
+  display: flex;
+  align-items: center;
+}
+.stage-canvas {
+  position: absolute;
+  left: 0;
+  top: 56px;
+  width: 1024px;
+  height: 576px;
+  overflow: hidden;
+}
+.stage-canvas canvas {
+  display: block;
+  image-rendering: pixelated;
+  width: 1024px !important;
+  height: 576px !important;
+}
+.stage-ui {
+  position: absolute;
+  left: 0;
+  top: 56px;
+  width: 1024px;
+  height: 576px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.stage-ui > * {
+  pointer-events: auto;
+}
+
+/* Language button (GDD 6.5) */
+.lang-toggle {
+  font: inherit;
+  font-size: 18px;
+  padding: 2px 8px;
+  background: #c0c0c0;
+  border: 2px outset #fff;
+  cursor: pointer;
+}
+.lang-active {
+  font-weight: bold;
+  text-decoration: underline;
+}
+.lang-idle {
+  font-weight: normal;
+}
+
+/* Panels: "2000s window" (GDD 6) */
+.panel {
+  min-width: 360px;
+  max-width: 760px;
+  box-sizing: border-box;
+  background: #c0c0c0;
+  border: 2px solid;
+  border-color: #fff #808080 #808080 #fff;
+  box-shadow: 2px 2px 0 #000;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.panel-title {
+  margin: 2px;
+  padding: 4px 8px;
+  background: #000080;
+  color: #fff;
+  font-family: '"Press Start 2P"', monospace;
+  font-size: 14px;
+  font-weight: normal;
+}
+.panel-body {
+  padding: 16px;
+}
+.panel p {
+  margin: 0 0 16px;
+}
+.panel .credits {
+  white-space: pre-line;
+}
+.panel-menu {
+  align-self: flex-end;
+  margin-bottom: 24px;
+  min-width: 320px;
+  padding: 12px;
+  background: rgb(192 192 192 / 92%);
+}
+.panel-menu .press {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 20px;
+}
+.row {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.setting-label {
+  flex: 1;
+}
+.btn,
+.setting button {
+  font: inherit;
+  font-size: 20px;
+  padding: 4px 16px;
+  color: #000;
+  background: #c0c0c0;
+  border: 2px solid;
+  border-color: #fff #808080 #808080 #fff;
+  cursor: pointer;
+}
+.btn-big {
+  font-size: 26px;
+  padding: 12px 32px;
+}
+.btn:active,
+.setting button:active {
+  border-color: #808080 #fff #fff #808080;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #000080;
+  outline-offset: 2px;
+  background: #ffffe0;
+}
+.setting button[aria-pressed='true'] {
+  font-weight: bold;
+  background: #fff;
+}
+
+/* "Window too small" overlay (GDD 7.5): outside the scaled stage */
+.small-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  text-align: center;
+  background: #0b0f14;
+  color: #d6deeb;
+  font-size: 22px;
+}
+.small-overlay[hidden] {
+  display: none;
+}

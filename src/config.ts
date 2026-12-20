@@ -70,3 +70,51 @@ export const CONSOLE_STYLES = {
   pip: 'font-family: monospace; color: #ffd23f; background: #2b1d0e; padding: 2px 4px;',
   marco: 'font-family: monospace; color: #7fdbca; background: #0b0f14; padding: 2px 4px;',
 } as const;
+
+/** GDD 4.6: stage geometry (CSS logical px) and scale limits. */
+export const STAGE = {
+  width: 1024,
+  height: 640,
+  headerHeight: 56,
+  canvasWidth: 1024,
+  canvasHeight: 576,
+  minScale: 0.75,
+  maxScale: 2,
+  /** Smallest supported window (GDD 7.5). */
+  minWindowW: 768,
+  minWindowH: 480,
+  /** Minimum width in the "free width" levels (4 and 9 trial 3). */
+  freeMinWindowW: 480,
+  /** GDD 8.4: free-width scale limits. */
+  freeMinScale: 0.75,
+  freeMaxScale: 1.25,
+} as const;
+
+/** GDD 6.3: near-imperceptible glitches of the title screen, in ticks. */
+export const TITLE_GLITCH = {
+  lookMinTicks: 9 * TICKS_PER_SECOND,
+  lookMaxTicks: 14 * TICKS_PER_SECOND,
+  lookDurationTicks: 8,
+  logoMinTicks: 45 * TICKS_PER_SECOND,
+  logoMaxTicks: 60 * TICKS_PER_SECOND,
+  logoDurationTicks: 2,
+} as const;
+
+/** GDD 6.3: title screen palette and logo (logical px). */
+export const TITLE_VIEW = {
+  sky: 0x6ec6ff,
+  grass: 0x3fa34d,
+  grassTop: 0x6fd36f,
+  cloud: 0xffffff,
+  logoColor: '#ffd23f',
+  logoStroke: '#2b1d0e',
+  logoY: 40,
+  grassY: 224,
+  cloudSpeed: 6,
+} as const;
+
+/** F06B test room (also used as the stand-in for levels not implemented yet): 32 x 18 tiles. */
+export const TEST_ROOM = { startCol: 2, startRow: 16, rows: 18, cols: 32 } as const;
+
+/** Volume slider step, in percent. */
+export const VOLUME_STEP = 5;

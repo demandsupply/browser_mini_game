@@ -4,6 +4,7 @@ export interface FakeNavigation extends NavigationService {
   setNavType(t: NavType | null): void;
   setParams(p: URLSearchParams | string): void;
   setFramed(framed: boolean): void;
+  setLanguage(lang: string): void;
   /** Number of `reload()` calls. */
   readonly reloads: number;
 }
@@ -15,6 +16,7 @@ export function createFakeNavigation(
   let params = new URLSearchParams(opts.params ?? '');
   let framed = false;
   let reloads = 0;
+  let language = 'en-US';
   const href = (): string => {
     const q = params.toString();
     return `http://localhost/${q ? `?${q}` : ''}`;
@@ -33,6 +35,10 @@ export function createFakeNavigation(
     },
     isFramed: () => framed,
     href,
+    language: () => language,
+    setLanguage(l) {
+      language = l;
+    },
     setNavType(t) {
       navType = t;
     },

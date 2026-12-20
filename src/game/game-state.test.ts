@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import { createSaveStore, type LoadStatus } from '../core/save/store';
+import { defaultSave } from '../core/save/schema';
+import { createFakeStorage } from '../services/storage.fake';
+import type { NavType } from '../services/types';
+import { createGameState, initialScreen, saveHasProgress, type GameStateOptions } from './game-state';
+
+function make(over: Partial<GameStateOptions> = {}, kv = createFakeStorage()) {
+  const store = createSaveStore(kv);
+  const loaded = store.load(7, 1000);
+  const opts: GameStateOptions = {
+    store,
+    save: loaded.save,
+    status: loaded.status,
+    navType: 'navigate',
+    touchOnly: false,
+    framed: false,
+    ...over,
+  };
+  return { gs: createGameState(opts), store, kv, opts };
+}
+
+describe('initial screen', () => {
+  const base = (status: LoadStatus, navType: NavType | null = 'navigate') => ({
+    store: createSaveStore(createFakeStorage()),
+    save: defaultSave(1, 0),
+    status,
+    navType,
+    touchOnly: false,
+    framed: false,
+  });
+
+  it('first launch: language; corrupt save: language again', () => {
+    expect(initialScreen(base('missing'))).toBe('lang');
+    expect(initialScreen(base('corrupt'))).toBe('lang');
+  });
+  it('language known but warning not acknowledged: warning', () => {
+    expect(initialScreen(base('ok'))).toBe('photo');
+  });
+  it('onboarding done: title; reload with progress: level; finished: post; touch: mobile', () => {
+    const o = base('ok', 'reload');
+    o.save = { ...o.save, photosensitivityAck: true };
+    expect(initialScreen(o)).toBe('title');
+    o.save = { ...o.save, level: 3 };
+    expect(initialScreen(o)).toBe('level');
+    expect(initialScreen({ ...o, navType: 'navigate' })).toBe('title');
+    expect(initialScreen({ ...o, navType: null })).toBe('title');
+    o.save = { ...o.save, ending: 'done' };
+    expect(initialScreen(o)).toBe('post');
+    expect(initialScreen({ ...o, touchOnly: true })).toBe('mobile');
+  });
+});
+
+describe('progress', () => {
+  it('detects a game in progress', () => {
+    const s = defaultSave(1, 0);
+    expect(saveHasProgress(s)).toBe(false);
+    expect(saveHasProgress({ ...s, checkpoint: 'c1' })).toBe(true);
+    expect(saveHasProgress({ ...s, name: 'A' })).toBe(true);
+    expect(saveHasProgress({ ...s, notesFound: ['n1'] })).toBe(true);
+    expect(saveHasProgress({ ...s, stats: { ...s.stats, playMs: 5 } })).toBe(true);
+    expect(saveHasProgress({ ...s, level: 2 })).toBe(true);
+    expect(saveHasProgress({ ...s, level: 2, ending: 'done' })).toBe(false);
+  });
+});
+
+describe('onboarding transitions', () => {
+  it('language then warning then title, persisted', () => {
+    const { gs, kv, store } = make();
+    expect(gs.screen()).toBe('lang');
+    const seen: string[] = [];
+    gs.changes.on((c) => seen.push(c.screen));
+    gs.chooseLang('en');
+    expect(gs.screen()).toBe('photo');
+    gs.acknowledgePhoto(true);
+    gs.goto('title');
+    expect(seen).toEqual(['photo', 'title']);
+    expect(gs.save().settings.reduceGlitch).toBe(true);
+    const again = store.load(1, 1);
+    expect(again.status).toBe('ok');
+    expect(again.save.lang).toBe('en');
+    expect(again.save.photosensitivityAck).toBe(true);
+    expect(kv.get('still-here.save.v1')).not.toBeNull();
+  });
+
+  it('"continue" does not turn reduce glitches off, and a later choice language keeps the next step', () => {
+    const { gs } = make();
+    gs.acknowledgePhoto(true);
+    gs.acknowledgePhoto(false);
+    expect(gs.save().settings.reduceGlitch).toBe(true);
+    gs.chooseLang('it');
+    expect(gs.screen()).toBe('title');
+  });
+
+  it('choosing the language after the game is finished goes to the post-game', () => {
+    const { gs } = make();
+    gs.jumpTo(1, null, 'it', 1, 1);
+    gs.goto('lang');
+    expect(gs.level()).toBeNull();
+  });
+
+  it('mobile gate: "try anyway" continues with the onboarding', () => {
+    const { gs } = make({ touchOnly: true });
+    expect(gs.screen()).toBe('mobile');
+    gs.dismissMobile();
+    expect(gs.screen()).toBe('lang');
+    gs.dismissMobile();
+    expect(gs.screen()).toBe('lang');
+  });
+
+  it('mobile gate with a complete save goes to the title', () => {
+    const kv = createFakeStorage();
+    const first = make({}, kv);
+    first.gs.chooseLang('it');
+    first.gs.acknowledgePhoto(false);
+    const second = make({ touchOnly: true }, kv);
+    second.gs.dismissMobile();
+    expect(second.gs.screen()).toBe('title');
+  });
+
+  it('framed pages show the iframe screen', () => {
+    expect(make({ framed: true }).gs.screen()).toBe('iframe');
+  });
+});
+
+describe('settings and games', () => {
+  it('settings and language are saved immediately', () => {
+    const { gs, store } = make();
+    gs.updateSettings({ music: 0.2, muted: true });
+    gs.setLang('en');
+    gs.setLang('en');
+    const s = store.load(1, 1).save;
+    expect(s.settings.music).toBe(0.2);
+    expect(s.settings.muted).toBe(true);
+    expect(s.lang).toBe('en');
+  });
+
+  it('new game keeps language, warning and settings and resets the rest', () => {
+    const { gs } = make();
+    gs.jumpTo(5, 'c2', 'en', 3, 10);
+    gs.acknowledgePhoto(true);
+    gs.newGame(99, 500);
+    const s = gs.save();
+    expect(s.level).toBe(1);
+    expect(s.checkpoint).toBeNull();
+    expect(s.name).toBeNull();
+    expect(s.seed).toBe(99);
+    expect(s.lang).toBe('en');
+    expect(s.photosensitivityAck).toBe(true);
+    expect(s.settings.reduceGlitch).toBe(true);
+    expect(gs.screen()).toBe('level');
+    expect(gs.level()).toBe(1);
+    expect(gs.hasProgress()).toBe(true);
+  });
+
+  it('continue and back to title', () => {
+    const { gs } = make();
+    gs.jumpTo(4, 'c1', 'it', 1, 1);
+    gs.toTitle();
+    expect(gs.screen()).toBe('title');
+    expect(gs.level()).toBeNull();
+    gs.continueGame();
+    expect(gs.level()).toBe(4);
+    expect(gs.save().checkpoint).toBe('c1');
+    expect(gs.save().name).toBe('Tester');
+  });
+
+  it('jump to level 0 (test room) saves level 1 and reports level 0', () => {
+    const { gs } = make();
+    gs.jumpTo(0, null, 'it', 1, 1);
+    expect(gs.level()).toBe(0);
+    expect(gs.save().level).toBe(1);
+  });
+});

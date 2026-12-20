@@ -1,6 +1,24 @@
 /** Test-only hooks. Imported by main.ts only in the test build. */
+import { Action } from '../core/input';
+import type { App, TestOptions } from '../app';
 import type { Services } from '../services/types';
 import { mountServicesDiag } from './diag-services';
+
+type TestAction = 'left' | 'right' | 'jump' | 'interact' | 'up' | 'down' | 'restart' | 'eyes';
+
+const ACTION_MASK: Readonly<Record<TestAction, number>> = {
+  left: Action.Left,
+  right: Action.Right,
+  jump: Action.Jump,
+  interact: Action.Interact,
+  up: Action.Jump,
+  down: Action.Interact,
+  restart: Action.Restart,
+  // `eyes` is the "look" action of later levels; no mask bit yet.
+  eyes: 0,
+};
+
+const maskOf = (actions: readonly TestAction[]): number => actions.reduce((m, a) => m | ACTION_MASK[a], 0);
 
 export function install(ctx: { services: Services }): 'diag' | 'game' {
   const diag = ctx.services.nav.params().get('diag');
@@ -15,4 +33,85 @@ export function install(ctx: { services: Services }): 'diag' | 'game' {
     return 'diag';
   }
   return 'game';
+}
+
+/** Reads the test URL parameters (PIANO 2.2) and removes `level` and `checkpoint` from the address. */
+export function readTestOptions(services: Services): TestOptions {
+  const params = services.nav.params();
+  const uint = (name: string): number | null => {
+    const raw = params.get(name);
+    if (raw === null || !/^\d+$/.test(raw)) return null;
+    return Number(raw);
+  };
+  const lang = params.get('lang');
+  const level = uint('level');
+  const options: TestOptions = {
+    seed: uint('seed'),
+    manual: params.get('manual') === '1',
+    fast: params.get('fast') === '1',
+    level: level !== null && level <= 10 ? level : null,
+    checkpoint: params.get('checkpoint'),
+    lang: lang === 'it' || lang === 'en' ? lang : null,
+  };
+  if (params.has('level') || params.has('checkpoint')) {
+    params.delete('level');
+    params.delete('checkpoint');
+    services.nav.replaceParams(params);
+  }
+  return options;
+}
+
+declare global {
+  interface Window {
+    __STILL_HERE_TEST__?: unknown;
+  }
+}
+
+export function attach(app: App): void {
+  const gs = app.gameState;
+  window.__STILL_HERE_TEST__ = {
+    ready: () => app.ready(),
+    state() {
+      const save = gs.save();
+      return {
+        screen: gs.screen(),
+        level: gs.level(),
+        checkpoint: save.checkpoint,
+        step: null,
+        ending: save.ending,
+        name: save.name,
+        lang: save.lang,
+        levelState: save.levelState,
+        ghosts: save.ghosts.length,
+        settings: save.settings,
+        tick: app.ticks(),
+        audio: { state: 'none', theme: null, muted: save.settings.muted },
+        perf: { tickMsP95: 0, activeObjects: 0 },
+      };
+    },
+    player() {
+      if (gs.screen() !== 'level') return null;
+      const p = app.room().pip();
+      return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, onGround: p.grounded, where: 'canvas' };
+    },
+    entity: () => null,
+    step(ticks: number) {
+      app.step(ticks);
+    },
+    hold(actions: TestAction[]) {
+      app.setSimulatedMask(app.simulatedMask() | maskOf(actions));
+    },
+    release(actions?: TestAction[]) {
+      app.setSimulatedMask(actions ? app.simulatedMask() & ~maskOf(actions) : 0);
+    },
+    dialogue: () => ({ key: null, open: false }),
+    advanceDialogue() {
+      // No dialogues before F09.
+    },
+    skipDialogues() {
+      // No dialogues before F09.
+    },
+    hints: () => ({ step: '', unlocked: 0 }),
+    events: () => [],
+  };
 }

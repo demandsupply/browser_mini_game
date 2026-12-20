@@ -1,0 +1,275 @@
+/** Composition root: services, save, game state, stage, DOM panels and Phaser, wired together. */
+import Phaser from 'phaser';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH, SESSION, STAGE } from './config';
+import { makeInput } from './core/input';
+import { createRng } from './core/rng';
+import { createSaveStore } from './core/save/store';
+import { createStepper } from './core/stepper';
+import { createKeyReader } from './dom/keys';
+import { createUi, type PanelId, type Ui } from './dom/ui/ui';
+import { mountLangButton } from './dom/ui/lang-button';
+import { mountStage, type Stage } from './dom/stage';
+import { createGameState, type GameState, type Screen } from './game/game-state';
+import { createTestRoom, type Room } from './game/test-room';
+import { createTitleSchedule, type TitleFrame } from './game/title-schedule';
+import { i18n, type Lang } from './i18n/i18n';
+import { faviconCanvas } from './render/favicon';
+import { BootScene } from './scenes/BootScene';
+import type { SceneBridge } from './scenes/bridge';
+import { LEVEL_SCENE_KEY, LevelScene } from './scenes/LevelScene';
+import { TITLE_SCENE_KEY, TitleScene } from './scenes/TitleScene';
+import type { Services } from './services/types';
+
+/** Options coming from the test build URL parameters (PIANO 2.2). */
+export interface TestOptions {
+  seed: number | null;
+  manual: boolean;
+  fast: boolean;
+  level: number | null;
+  checkpoint: string | null;
+  lang: Lang | null;
+}
+
+export interface App {
+  readonly services: Services;
+  readonly gameState: GameState;
+  readonly ui: Ui;
+  readonly stage: Stage;
+  ready(): boolean;
+  ticks(): number;
+  room(): Room;
+  /** Runs `n` fixed ticks regardless of real time (manual mode of the test API). */
+  step(n: number): void;
+  /** Input simulated by the test API, added to the real keyboard. */
+  setSimulatedMask(mask: number): void;
+  simulatedMask(): number;
+  paused(): boolean;
+}
+
+const sceneFor = (screen: Screen): string => (screen === 'level' ? LEVEL_SCENE_KEY : TITLE_SCENE_KEY);
+
+export function startApp(deps: { services: Services; test: TestOptions | null }): App {
+  const { services, test } = deps;
+  const root = document.querySelector<HTMLElement>('#stage');
+  if (!root) throw new Error('missing #stage');
+
+  services.session.set(SESSION.key, '1');
+  const store = createSaveStore(services.local);
+  const now = services.clock.now();
+  const seed = (test?.seed ?? now) >>> 0;
+  const loaded = store.load(seed, now);
+
+  const suggested: Lang = services.nav.language().toLowerCase().startsWith('it') ? 'it' : 'en';
+  const gs = createGameState({
+    store,
+    save: loaded.save,
+    status: loaded.status,
+    navType: services.nav.navType(),
+    touchOnly: services.viewport.isTouchOnly(),
+    framed: services.nav.isFramed(),
+  });
+  if (test?.level != null) {
+    gs.jumpTo(test.level, test.checkpoint, test.lang ?? 'it', seed, now);
+  }
+  i18n.setLang(loaded.status === 'ok' || test?.level != null ? gs.save().lang : (test?.lang ?? suggested));
+
+  const stage = mountStage(root, services.viewport, i18n);
+  mountLangButton(stage.headerTools, i18n);
+
+  const keys = createKeyReader(window);
+  const stepper = createStepper(
+    () => {
+      tick();
+    },
+    { manual: test?.manual ?? false },
+  );
+  const schedule = createTitleSchedule(createRng(gs.save().seed).fork('title'));
+  const room = createTestRoomHolder();
+  let simTicks = 0;
+  let simMask = 0;
+  let prevMask = 0;
+  let titleFrame: TitleFrame = { looking: false, logoGlitch: false };
+  let readyScene: string | null = null;
+  let documentHidden = services.visibility.isHidden();
+
+  const levelOpen = (): boolean => gs.screen() === 'level';
+  const paused = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden;
+
+  function tick(): void {
+    if (paused() && levelOpen()) return;
+    simTicks++;
+    if (levelOpen()) {
+      const mask = keys.mask() | simMask;
+      room.current.tick(makeInput(mask, prevMask));
+      prevMask = mask;
+    } else {
+      titleFrame = schedule.tick();
+    }
+  }
+
+  const bridge: SceneBridge = {
+    i18n,
+    ticks: () => simTicks,
+    titleFrame: () => titleFrame,
+    room: () => room.current,
+    sceneReady(key) {
+      readyScene = key;
+    },
+    frame(delta) {
+      stepper.advance(delta);
+    },
+  };
+
+  const chrome = (): void => {
+    const lvl = gs.level();
+    const text =
+      gs.screen() === 'level'
+        ? ui.current() === 'pause'
+          ? i18n.t('titolo.paused')
+          : i18n.t('titolo.level', { n: Math.max(lvl ?? 1, 1) })
+        : i18n.t('titolo.menu');
+    services.title.set(text);
+    services.favicon.set(faviconCanvas(gs.screen() === 'level' && (lvl ?? 1) >= 3 ? 'face' : 'coin'));
+  };
+
+  const panelFor = (screen: Screen): PanelId | null => {
+    switch (screen) {
+      case 'mobile':
+        return 'mobile';
+      case 'lang':
+        return 'lang';
+      case 'photo':
+        return 'photo';
+      case 'title':
+        return 'menu';
+      default:
+        return null;
+    }
+  };
+
+  const ui = createUi({
+    i18n,
+    layer: stage.uiLayer,
+    settings: () => gs.save().settings,
+    hasProgress: () => gs.hasProgress(),
+    isPostGame: () => gs.screen() === 'post',
+    suggestedLang: () => suggested,
+    actions: {
+      mobileContinue: () => {
+        gs.dismissMobile();
+      },
+      chooseLang: (lang) => {
+        i18n.setLang(lang);
+        gs.chooseLang(lang);
+      },
+      setLang: (lang) => {
+        i18n.setLang(lang);
+      },
+      acknowledgePhoto: (reduce) => {
+        gs.acknowledgePhoto(reduce);
+      },
+      afterPhoto: () => {
+        gs.goto('title');
+      },
+      newGame: () => {
+        gs.newGame(seed, services.clock.now());
+      },
+      continueGame: () => {
+        gs.continueGame();
+      },
+      toTitle: () => {
+        gs.toTitle();
+      },
+      resume: () => {
+        ui.hide();
+        chrome();
+      },
+      updateSettings: (patch) => {
+        gs.updateSettings(patch);
+      },
+    },
+    onChange: () => {
+      keys.setEnabled(!ui.isOpen());
+      chrome();
+    },
+    onEscape: (current) => {
+      if (current === 'pause') {
+        ui.hide();
+        chrome();
+      } else if (current === null && levelOpen() && !stage.isTooSmall()) {
+        ui.show('pause');
+        chrome();
+      }
+    },
+  });
+
+  const syncScreen = (): void => {
+    const screen = gs.screen();
+    const panel = panelFor(screen);
+    if (panel) ui.show(panel);
+    else ui.hide();
+    prevMask = 0;
+    if (screen === 'level') room.reset();
+    chrome();
+  };
+
+  i18n.onLangChange(({ lang }) => {
+    gs.setLang(lang);
+    chrome();
+  });
+  services.visibility.onChange((hidden) => {
+    documentHidden = hidden;
+  });
+
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: stage.canvasHost,
+    width: LOGICAL_WIDTH,
+    height: LOGICAL_HEIGHT,
+    pixelArt: true,
+    backgroundColor: '#6ec6ff',
+    input: { keyboard: false, mouse: false, touch: false, gamepad: false },
+    scale: { mode: Phaser.Scale.NONE, zoom: STAGE.canvasWidth / LOGICAL_WIDTH },
+    scene: [new BootScene(() => sceneFor(gs.screen())), new TitleScene(bridge), new LevelScene(bridge)],
+  });
+
+  gs.changes.on(() => {
+    const key = sceneFor(gs.screen());
+    syncScreen();
+    if (readyScene !== null && readyScene !== key) {
+      readyScene = null;
+      for (const s of [TITLE_SCENE_KEY, LEVEL_SCENE_KEY]) game.scene.stop(s);
+      game.scene.start(key);
+    }
+  });
+  syncScreen();
+
+  return {
+    services,
+    gameState: gs,
+    ui,
+    stage,
+    ready: () => readyScene === sceneFor(gs.screen()),
+    ticks: () => simTicks,
+    room: () => room.current,
+    step: (n) => {
+      stepper.step(n);
+    },
+    setSimulatedMask(mask) {
+      simMask = mask;
+    },
+    simulatedMask: () => simMask,
+    paused,
+  };
+}
+
+/** The room is recreated every time a level starts. */
+function createTestRoomHolder(): { current: Room; reset(): void } {
+  const holder = {
+    current: createTestRoom(),
+    reset() {
+      holder.current = createTestRoom();
+    },
+  };
+  return holder;
+}

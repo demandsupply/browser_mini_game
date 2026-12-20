@@ -45,6 +45,8 @@ export interface ViewportService {
   size(): Size;
   screenAvail(): Size;
   isFullscreen(): boolean;
+  /** True on touch-only devices: `(pointer: coarse)` without `(pointer: fine)` (GDD 6.1). */
+  isTouchOnly(): boolean;
   onResize(h: (s: Size) => void): () => void;
 }
 
@@ -57,6 +59,8 @@ export interface NavigationService {
   reload(): void;
   isFramed(): boolean;
   href(): string;
+  /** `navigator.language` (empty string when unknown). */
+  language(): string;
 }
 
 export interface LifecycleService {
