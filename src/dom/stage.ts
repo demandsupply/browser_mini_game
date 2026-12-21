@@ -1,5 +1,6 @@
 /** Stage DOM (GDD 4.5, 4.6, 8.4): scaled 1024 x 640 box with the 2006 site header and the canvas host. */
 import { STAGE } from '../config';
+import { freeWidthLayout, type FreeWidthLayout } from '../core/free-width';
 import type { I18n } from '../i18n/i18n';
 import type { ViewportService } from '../services/types';
 
@@ -10,19 +11,7 @@ export function computeScale(w: number, h: number): number {
   return clamp(Math.min(w / STAGE.width, h / STAGE.height), STAGE.minScale, STAGE.maxScale);
 }
 
-export interface FreeWidthLayout {
-  scale: number;
-  /** Logical width of the stage (all the window width). */
-  stageWidth: number;
-  /** Logical world width `W` (canvas is W x 288). */
-  worldWidth: number;
-}
-
-/** "Free width" mode of level 4 and level 9 trial 3 (GDD 8.4). */
-export function freeWidthLayout(w: number, h: number): FreeWidthLayout {
-  const scale = clamp(h / STAGE.height, STAGE.freeMinScale, STAGE.freeMaxScale);
-  return { scale, stageWidth: w / scale, worldWidth: Math.round(w / (2 * scale)) };
-}
+export { freeWidthLayout, type FreeWidthLayout };
 
 /** True when the window is below the supported minimum (GDD 7.5); free-width levels allow 480 wide. */
 export function isWindowTooSmall(w: number, h: number, freeWidth = false): boolean {
@@ -43,6 +32,12 @@ export interface Stage {
   readonly headerTools: HTMLElement;
   scale(): number;
   setFreeWidth(on: boolean): void;
+  /** Geometry of the free-width mode, or `null` in the normal one. */
+  freeLayout(): FreeWidthLayout | null;
+  /** Size of the canvas host in stage px (level 4 handle); the normal size is 1024 x 576. */
+  setCanvasBox(w: number, h: number): void;
+  /** Ratio of the canvas box to its normal height (1 when it is not reduced). */
+  canvasFit(): number;
   isTooSmall(): boolean;
   onTooSmall(h: (small: boolean) => void): () => void;
   destroy(): void;
@@ -84,6 +79,8 @@ export function mountStage(root: HTMLElement, viewport: ViewportService, i18n: I
   document.body.append(small);
 
   let freeWidth = false;
+  let free: FreeWidthLayout | null = null;
+  let fit = 1;
   let scale = 1;
   let tooSmall = false;
   const handlers = new Set<(small: boolean) => void>();
@@ -99,7 +96,10 @@ export function mountStage(root: HTMLElement, viewport: ViewportService, i18n: I
 
   const layout = (): void => {
     const { w, h } = viewport.size();
-    scale = computeScale(w, h);
+    free = freeWidth ? freeWidthLayout(w, h) : null;
+    scale = free ? free.scale : computeScale(w, h);
+    root.classList.toggle('free', free !== null);
+    root.style.width = free ? `${String(free.stageWidth)}px` : '';
     root.style.transform = `translate(-50%, -50%) scale(${String(scale)})`;
     const nowSmall = isWindowTooSmall(w, h, freeWidth);
     small.hidden = !nowSmall;
@@ -129,6 +129,14 @@ export function mountStage(root: HTMLElement, viewport: ViewportService, i18n: I
       texts();
       layout();
     },
+    freeLayout: () => free,
+    setCanvasBox(bw, bh) {
+      const normal = bw === STAGE.canvasWidth && bh === STAGE.canvasHeight;
+      canvasHost.style.width = normal ? '' : `${String(bw)}px`;
+      canvasHost.style.height = normal ? '' : `${String(bh)}px`;
+      fit = bh / STAGE.canvasHeight;
+    },
+    canvasFit: () => fit,
     isTooSmall: () => tooSmall,
     onTooSmall(h) {
       handlers.add(h);

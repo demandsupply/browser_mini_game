@@ -36,6 +36,8 @@ export function createTestRoom(): Room {
     where: () => 'canvas',
     titleView: () => null,
     keypadSubmit: () => [],
+    setWindow: () => [],
+    setVirtualWidth: () => [],
     entity: () => null,
   };
 }

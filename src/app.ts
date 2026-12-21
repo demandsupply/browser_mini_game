@@ -5,6 +5,7 @@ import {
   LEVEL1,
   LEVEL2,
   LEVEL3,
+  LEVEL4,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   PHYSICS,
@@ -39,11 +40,14 @@ import { L02_HINTS } from './game/levels/l02/data';
 import { createLevel2 } from './game/levels/l02/logic';
 import { L03_HINTS } from './game/levels/l03/data';
 import { createLevel3 } from './game/levels/l03/logic';
+import { L04_HINTS } from './game/levels/l04/data';
+import { createLevel4 } from './game/levels/l04/logic';
 import { createTitleScroller, formatCode, titleWindow } from './game/levels/l03/title-scroll';
 import { createKeypad } from './dom/ui/keypad';
+import { mountWidthHandle } from './dom/ui/width-handle';
 import { mountSite } from './dom/site';
 import { mountPagePip } from './dom/page-pip';
-import type { LevelEvent, Room } from './game/room';
+import type { LevelEvent, Room, WindowMetrics } from './game/room';
 import { createTestRoom } from './game/test-room';
 import { createTitleSchedule, type TitleFrame } from './game/title-schedule';
 import { i18n, type Lang } from './i18n/i18n';
@@ -209,6 +213,14 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         bubbleTicks,
       });
     }
+    if (gs.level() === 4) {
+      return createLevel4({
+        checkpoint: save.checkpoint,
+        levelState: save.levelState,
+        bubbleTicks,
+        handleAlways: LEVEL4.handleAlways,
+      });
+    }
     return createTestRoom();
   });
   const glitchDirector = createGlitchDirector({
@@ -247,7 +259,10 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const halted = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden || leader.isPaused();
   /** Logical pause: panels, small window, hidden tab, dialogues and the name window (GDD 6.2). */
   const paused = (): boolean => halted() || dialogue.isOpen() || nameWindow.isOpen() || notes.isOpen();
-  const textParams = (): { name: string } => ({ name: gs.save().name ?? i18n.t('ui.name.default') });
+  const textParams = (): { name: string; n: number } => ({
+    name: gs.save().name ?? i18n.t('ui.name.default'),
+    n: room.current.view()?.level4?.largeN ?? LEVEL4.wideMin,
+  });
   const syncKeys = (): void => {
     keys.setEnabled(
       !ui.isOpen() && !leader.isPaused() && !dialogue.isOpen() && !nameWindow.isOpen() && !notes.isOpen(),
@@ -328,7 +343,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       return { x: p.x + (PHYSICS.hitboxW * LEVEL2.physicsScale) / 2, y: p.y - STAGE.headerHeight };
     }
     const camX = room.current.view()?.cameraX ?? 0;
-    return { x: (p.x + PHYSICS.hitboxW / 2 - Math.round(camX)) * zoom, y: p.y * zoom };
+    const fit = stage.canvasFit();
+    return { x: (p.x + PHYSICS.hitboxW / 2 - Math.round(camX)) * zoom * fit, y: p.y * zoom * fit };
   };
   /** Hints go to the top of the stage while Pip is outside the canvas (GDD 7.3). */
   const hintAnchor = (): { x: number; y: number } | null =>
@@ -538,10 +554,59 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     emitTitleStep();
   });
 
+  // Level 4 (GDD 8.4): the world is as wide as the window; the canvas follows the logical width.
+  const inLevel4 = (): boolean => levelOpen() && gs.level() === 4;
+  const windowMetrics = (): WindowMetrics => {
+    const size = services.viewport.size();
+    return {
+      w: size.w,
+      h: size.h,
+      availW: services.viewport.screenAvail().w,
+      fullscreen: services.viewport.isFullscreen(),
+    };
+  };
+  const widthHandle = mountWidthHandle({
+    layer: stage.root,
+    i18n,
+    host: () => ({ left: stage.canvasHost.getBoundingClientRect().left, k: stage.canvasFit() }),
+    onWidth: (v) => {
+      if (!inLevel4()) return;
+      handleLevelEvents(room.current.setVirtualWidth(v));
+      syncCanvas();
+    },
+  });
+  let canvasW: number = LOGICAL_WIDTH;
+  function syncCanvas(): void {
+    const v = inLevel4() ? room.current.view()?.level4 : null;
+    if (!v) {
+      if (canvasW !== LOGICAL_WIDTH) {
+        canvasW = LOGICAL_WIDTH;
+        game.scale.resize(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      }
+      stage.setCanvasBox(STAGE.canvasWidth, STAGE.canvasHeight);
+      widthHandle.setVisible(false);
+      return;
+    }
+    if (canvasW !== v.W) {
+      canvasW = v.W;
+      game.scale.resize(v.W, LOGICAL_HEIGHT);
+    }
+    const s4 = stage.freeLayout()?.scale ?? 1;
+    const k = v.handle.active
+      ? Math.min(1, (services.viewport.size().w - LEVEL4.handle.w * s4) / LEVEL4.handle.maxW)
+      : 1;
+    const boxW = v.W * zoom * k;
+    const boxH = STAGE.canvasHeight * k;
+    stage.setCanvasBox(boxW, boxH);
+    widthHandle.setVisible(v.handle.active);
+    widthHandle.place(boxW, STAGE.headerHeight + (boxH - LEVEL4.handle.h) / 2);
+  }
+
   function tick(): void {
     // The title scrolls even with a panel open, but only while the tab is visible.
     if (titleOn && !documentHidden && scroller.tick()) emitTitleStep();
     mainTick();
+    syncCanvas();
     syncTitleState();
   }
 
@@ -699,13 +764,16 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         ? null
         : musicFor(screen, gs.level()),
     );
+    stage.setFreeWidth(screen === 'level' && gs.level() === 4);
     if (screen === 'level') {
       room.reset();
       levelTicks = 0;
       hints.start(levelHints(gs.level(), gs.save().checkpoint));
       bubbles.hide();
       hintBubbles.hide();
+      if (gs.level() === 4) handleLevelEvents(room.current.setWindow(windowMetrics()));
     }
+    syncCanvas();
     renderPage();
     glitchDirector.setContext(
       screen === 'level' ? Math.max(gs.level() ?? 1, 1) : screen === 'post' ? 'post' : 'menu',
@@ -795,6 +863,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     }
   });
   syncScreen();
+  services.viewport.onResize(() => {
+    if (!inLevel4()) return;
+    handleLevelEvents(room.current.setWindow(windowMetrics()));
+    syncCanvas();
+  });
   leader.onChange(syncKeys);
   leader.start();
 
@@ -870,13 +943,15 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
     return { id: 'flag', keys: ['l01.hint.s1', 'l01.hint.s2', 'l01.hint.s3'] };
   }
   if (level === 2) return L02_HINTS[checkpoint === 'page' ? 'climb' : 'crack'];
+  if (level === 4) return L04_HINTS[checkpoint === 'c1' ? 'rope' : 'beam'];
   if (level === 3)
     return L03_HINTS[checkpoint === 'title' ? 'title' : checkpoint === 'gate' ? 'exit' : 'sneak'];
   return null;
 }
 
 /** Hint step started by a level event. */
-function hintStep(id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit'): HintStep {
+function hintStep(id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | 'beam' | 'rope'): HintStep {
+  if (id === 'beam' || id === 'rope') return L04_HINTS[id];
   return id === 'sneak' || id === 'title' || id === 'exit' ? L03_HINTS[id] : L02_HINTS[id];
 }
 

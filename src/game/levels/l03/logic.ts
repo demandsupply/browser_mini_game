@@ -410,6 +410,7 @@ export function createLevel3(opts: Level3Options): Level3 {
           gateLift,
           tubePrompt: prompt && phase === 'sneak',
         },
+        level4: null,
       };
     },
     dialogueDone() {
@@ -435,6 +436,8 @@ export function createLevel3(opts: Level3Options): Level3 {
       const inTitle = phase === 'title' || phase === 'opening';
       return { scroll, code, keypad, mirror: (aid && inTitle) || (L.mirrorAlways && inTitle), face };
     },
+    setWindow: () => [],
+    setVirtualWidth: () => [],
     keypadSubmit(digits) {
       if (phase !== 'title') return [];
       if (digits === code) {

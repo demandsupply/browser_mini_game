@@ -297,6 +297,7 @@ export function createLevel1(opts: Level1Options): Room {
         hudJitter: 0,
         hudVisible: true,
         level3: null,
+        level4: null,
       };
     },
     dialogueLine(key) {
@@ -330,6 +331,8 @@ export function createLevel1(opts: Level1Options): Room {
     where: () => 'canvas',
     titleView: () => null,
     keypadSubmit: () => [],
+    setWindow: () => [],
+    setVirtualWidth: () => [],
     entity: () => null,
   };
 }

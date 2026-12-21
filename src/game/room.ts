@@ -16,7 +16,7 @@ export type LevelEvent =
   | { readonly t: 'music-stop' }
   | { readonly t: 'dialogue'; readonly keys: readonly TextKey[] }
   | { readonly t: 'name-prompt' }
-  | { readonly t: 'glitch'; readonly trigger: 'turn' }
+  | { readonly t: 'glitch'; readonly trigger: 'turn' | 'resize' }
   /** A bubble with a fixed lifetime; in the top of the stage, or above Pip with `at: 'pip'`. */
   | { readonly t: 'bubble'; readonly key: TextKey; readonly ticks: number; readonly at?: 'pip' }
   /** Result of a code typed in the keypad (level 3). */
@@ -33,7 +33,10 @@ export type LevelEvent =
   /** A bubble above Pip (in the canvas or on the page) with the standard lifetime. */
   | { readonly t: 'say'; readonly key: TextKey }
   /** Starts a hint step of the level (`null` stops the hints). */
-  | { readonly t: 'hint-step'; readonly id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | null };
+  | {
+      readonly t: 'hint-step';
+      readonly id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | 'beam' | 'rope' | null;
+    };
 
 export interface Blobbo {
   readonly x: number;
@@ -67,6 +70,32 @@ export interface LevelView {
   readonly hudVisible: boolean;
   /** Extra drawing data of level 3, `null` elsewhere. */
   readonly level3: Level3View | null;
+  /** Extra drawing data of level 4, `null` elsewhere. */
+  readonly level4: Level4View | null;
+}
+
+/** What the scene and the application draw for level 4 (GDD 8.4); x in logical px of the world. */
+export interface Level4View {
+  /** World width in logical px. */
+  readonly W: number;
+  readonly beam: { readonly x0: number; readonly x1: number; readonly arch: number };
+  readonly rope: { readonly x0: number; readonly x1: number; readonly tight: boolean };
+  readonly cp: { readonly x: number; readonly active: boolean };
+  readonly note: { readonly x: number };
+  readonly door: { readonly x: number };
+  /** Bolt King (feet position), or `null` when absent. */
+  readonly king: { readonly x: number; readonly alpha: number; readonly talking: boolean } | null;
+  readonly handle: { readonly active: boolean; readonly v: number };
+  /** The threshold shown in the texts (`{n}`). */
+  readonly largeN: number;
+}
+
+/** Window measures that enter the logic of level 4 as data (CSS px). */
+export interface WindowMetrics {
+  readonly w: number;
+  readonly h: number;
+  readonly availW: number;
+  readonly fullscreen: boolean;
 }
 
 /** What the scene draws for level 3 (GDD 8.3). */
@@ -142,6 +171,10 @@ export interface Room {
   titleView(): TitleView | null;
   /** A code typed in the keypad. */
   keypadSubmit(digits: string): LevelEvent[];
+  /** Level 4: the window changed (applied at once). No-op elsewhere. */
+  setWindow(m: WindowMetrics): LevelEvent[];
+  /** Level 4: virtual width of the handle. No-op elsewhere. */
+  setVirtualWidth(v: number): LevelEvent[];
   /** State of a named entity for the test API, or `null`. */
   entity(name: string): Record<string, unknown> | null;
 }

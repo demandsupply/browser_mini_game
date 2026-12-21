@@ -75,3 +75,25 @@ describe('mountStage', () => {
     expect(document.querySelector('[data-testid="small-overlay"]')).toBeNull();
   });
 });
+
+describe('free width mode', () => {
+  it('is as wide as the window and goes back to normal', () => {
+    document.body.innerHTML = '<div id="stage"></div>';
+    const root = document.querySelector<HTMLElement>('#stage');
+    if (!root) throw new Error('no root');
+    const viewport = createFakeViewport({ w: 760, h: 700 });
+    const i18n = createI18n({ dictionaries: { it: it_, en }, lang: 'it' });
+    const stage = mountStage(root, viewport, i18n);
+    stage.setFreeWidth(true);
+    expect(root.classList.contains('free')).toBe(true);
+    expect(Number.parseFloat(root.style.width)).toBeCloseTo(694.857, 2);
+    expect(stage.freeLayout()?.worldWidth).toBe(347);
+    stage.setCanvasBox(694, 288);
+    expect(stage.canvasFit()).toBe(0.5);
+    stage.setFreeWidth(false);
+    expect(root.classList.contains('free')).toBe(false);
+    expect(root.style.width).toBe('');
+    stage.setCanvasBox(1024, 576);
+    expect(stage.canvasFit()).toBe(1);
+  });
+});

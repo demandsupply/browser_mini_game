@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { LEVEL1, LEVEL3, LEVEL_SKY, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
+import { LEVEL1, LEVEL3, LEVEL4, LEVEL_SKY, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
 import type { PipState } from '../game/entities/pip';
 import type { TextKey } from '../i18n/keys';
-import type { LevelView } from '../game/room';
+import type { Level4View, LevelView } from '../game/room';
+import { L04_Y } from '../game/levels/l04/data';
 import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
 import { FONT_TITLE } from '../render/fonts';
 import { TUBE_COL } from '../game/levels/l03/data';
@@ -49,6 +50,16 @@ interface Built {
   cone: Phaser.GameObjects.Graphics | null;
   prompt: Phaser.GameObjects.Graphics | null;
   king: Phaser.GameObjects.Image | null;
+  /** Level 4: the terrain tiles, the beam and the rope, and the sprites of the objects. */
+  l4: {
+    g: Phaser.GameObjects.Graphics;
+    tiles: Phaser.GameObjects.TileSprite[];
+    cp: Phaser.GameObjects.Image;
+    note: Phaser.GameObjects.Image;
+    door: Phaser.GameObjects.Image;
+    king: Phaser.GameObjects.Image;
+    sig: string;
+  } | null;
 }
 
 /** Hosts the current level's logic and draws it. Until the real levels exist it draws the test room. */
@@ -116,6 +127,7 @@ export class LevelScene extends Phaser.Scene {
       cone: null,
       prompt: null,
       king: null,
+      l4: null,
     };
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       b.objects.push(o);
@@ -138,6 +150,10 @@ export class LevelScene extends Phaser.Scene {
           .setDepth(-10)
           .setAlpha(0.95),
       );
+    }
+    if (view.level4 !== null) {
+      this.buildLevel4(b, add);
+      return b;
     }
     const level3 = view.level3 !== null;
     if (level3) this.buildLevel3(b, map, add);
@@ -215,6 +231,112 @@ export class LevelScene extends Phaser.Scene {
     b.cone = add(this.add.graphics().setDepth(2));
     b.prompt = add(this.add.graphics().setDepth(6));
     b.king = add(this.add.image(0, 0, 'bullone_idle_0').setOrigin(0, 1).setDepth(1).setVisible(false));
+  }
+
+  /** Level 4: the pieces are placed by `drawLevel4`, which follows the width of the world. */
+  private buildLevel4(b: Built, add: <T extends Phaser.GameObjects.GameObject>(o: T) => T): void {
+    const tile = (key: string): Phaser.GameObjects.TileSprite =>
+      add(this.add.tileSprite(0, 0, TILE, TILE, key).setOrigin(0, 0).setDepth(0));
+    const tiles = [
+      tile('tile_brick'),
+      tile('tile_brick'),
+      tile('tile_ground_top'),
+      tile('tile_ground_fill'),
+      tile('tile_ground_top'),
+      tile('tile_ground_fill'),
+    ];
+    b.l4 = {
+      g: add(this.add.graphics().setDepth(2)),
+      tiles,
+      cp: add(this.add.image(0, 0, 'obj_checkpoint_off').setOrigin(0, 0).setDepth(1)),
+      note: add(this.add.image(0, 0, 'obj_note').setOrigin(0, 0).setDepth(1)),
+      door: add(this.add.image(0, 0, 'obj_door').setOrigin(0, 0).setDepth(1)),
+      king: add(this.add.image(0, 0, 'bullone_idle_0').setOrigin(0, 1).setDepth(1).setVisible(false)),
+      sig: '',
+    };
+  }
+
+  private drawLevel4(view: LevelView, built: Built, ticks: number): void {
+    const v = view.level4;
+    const l4 = built.l4;
+    if (!v || !l4) return;
+    const sig = [v.W, v.beam.arch, v.rope.tight].join('|');
+    if (sig !== l4.sig) {
+      l4.sig = sig;
+      this.placeLevel4(v, l4);
+    }
+    l4.cp
+      .setTexture(v.cp.active ? 'obj_checkpoint_on' : 'obj_checkpoint_off')
+      .setPosition(v.cp.x - 8, L04_Y.floor - TILE);
+    l4.note.setPosition(v.note.x - 5, L04_Y.floor - 12);
+    l4.door.setPosition(v.door.x - 8, L04_Y.floor - 32);
+    const king = l4.king;
+    king.setVisible(v.king !== null);
+    if (v.king) {
+      const frame = v.king.talking ? Math.floor(ticks / 10) % 2 : Math.floor(ticks / 40) % 2;
+      king.setTexture(`bullone_${v.king.talking ? 'talk' : 'idle'}_${String(frame)}`);
+      king.setPosition(v.king.x - 12, L04_Y.floor).setAlpha(v.king.alpha);
+    }
+  }
+
+  /** Redraws the terrain, the beam and the rope (only when `W`, the arch or the rope change). */
+  private placeLevel4(v: Level4View, l4: NonNullable<Built['l4']>): void {
+    const [ceiling, wall, floorTopL, floorFillL, floorTopR, floorFillR] = l4.tiles;
+    const put = (
+      t: Phaser.GameObjects.TileSprite | undefined,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+    ): void => {
+      t?.setPosition(x, y)
+        .setSize(Math.max(0, w), h)
+        .setVisible(w > 0);
+    };
+    const { x0, x1 } = v.rope;
+    put(ceiling, 0, 0, v.W, L04_Y.ceiling);
+    put(wall, v.beam.x0, L04_Y.ceiling, v.beam.x1 - v.beam.x0, L04_Y.beamTop - L04_Y.ceiling);
+    put(floorTopL, 0, L04_Y.floor, x0, TILE);
+    put(floorFillL, 0, L04_Y.floor + TILE, x0, L04_Y.worldHeight - L04_Y.floor - TILE);
+    put(floorTopR, x1, L04_Y.floor, v.W - x1, TILE);
+    put(floorFillR, x1, L04_Y.floor + TILE, v.W - x1, L04_Y.worldHeight - L04_Y.floor - TILE);
+    const g = l4.g;
+    g.clear();
+    const hex = (c: string): number => Number.parseInt(c.slice(1), 16);
+    const point = (t: number, xa: number, xb: number, y: number, ctrl: number): { x: number; y: number } => ({
+      x: xa + (xb - xa) * t,
+      y: (1 - t) * (1 - t) * y + 2 * (1 - t) * t * ctrl + t * t * y,
+    });
+    // Beam: an 8 px plank, flat or a quadratic arch rising by `archLift * arch`.
+    const rest = L04_Y.beamBottom - LEVEL4.beamThickness / 2;
+    const lift = LEVEL4.archLift * v.beam.arch;
+    g.lineStyle(LEVEL4.beamThickness, hex(LEVEL4.beamColor), 1);
+    g.beginPath();
+    const steps = 24;
+    for (let i = 0; i <= steps; i++) {
+      const p = point(i / steps, v.beam.x0, v.beam.x1, rest, rest - 2 * lift);
+      if (i === 0) g.moveTo(p.x, p.y);
+      else g.lineTo(p.x, p.y);
+    }
+    g.strokePath();
+    g.fillStyle(hex(LEVEL4.beamNail), 1);
+    for (const nx of [v.beam.x0 + 2, v.beam.x1 - 4]) g.fillRect(nx, rest - 2, 2, 4);
+    // Rope: straight when tight, a quadratic curve with an arrow of `ropeSag` when slack.
+    const ctrl = v.rope.tight ? L04_Y.floor : L04_Y.floor + 2 * LEVEL4.ropeSag;
+    g.lineStyle(LEVEL4.ropeThickness, hex(LEVEL4.ropeColor), 1);
+    g.beginPath();
+    const ropeSteps = 32;
+    for (let i = 0; i <= ropeSteps; i++) {
+      const p = point(i / ropeSteps, x0, x1, L04_Y.floor, ctrl);
+      if (i === 0) g.moveTo(p.x, p.y);
+      else g.lineTo(p.x, p.y);
+    }
+    g.strokePath();
+    g.fillStyle(hex(LEVEL4.ropeColor), 1);
+    for (let kx = x0; kx <= x1 + 0.001; kx += LEVEL4.knotEvery) {
+      const t = (kx - x0) / (x1 - x0);
+      g.fillRect(kx - 2, point(t, x0, x1, L04_Y.floor, ctrl).y - 2, 4, 4);
+    }
   }
 
   private drawLevel3(view: LevelView, built: Built, ticks: number): void {
@@ -296,6 +418,7 @@ export class LevelScene extends Phaser.Scene {
 
   private drawView(view: LevelView, built: Built, ticks: number): void {
     this.drawLevel3(view, built, ticks);
+    this.drawLevel4(view, built, ticks);
     for (const [id, img] of built.blocks) {
       img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
     }
@@ -332,6 +455,9 @@ export class LevelScene extends Phaser.Scene {
       this.hud?.setPosition(HUD_POSITION.x + jitter, HUD_POSITION.y);
     }
     const banner = level >= 1 && level < 10 && this.bridge.levelTicks() < LEVEL1.bannerTicks;
+    const centre = (view?.level4?.W ?? LOGICAL_WIDTH) / 2;
+    this.bannerTitle?.setX(centre);
+    this.bannerName?.setX(centre);
     this.bannerTitle?.setVisible(banner);
     this.bannerName?.setVisible(banner);
     if (banner) {

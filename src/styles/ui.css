@@ -580,3 +580,38 @@ input:focus-visible {
   border-bottom: 3px solid #fff;
   border-right: 3px solid #fff;
 }
+
+/* Free-width mode (GDD 8.4): the stage takes the whole window width */
+.stage.free .stage-header,
+.stage.free .stage-ui {
+  width: 100%;
+}
+.stage.free .dialogue {
+  left: 50% !important;
+  width: min(896px, calc(100% - 32px)) !important;
+  transform: translateX(-50%);
+}
+.stage.free .stage-canvas {
+  background: #000;
+}
+
+/* Handle of the virtual width (GDD 8.4 fallback) */
+.width-handle {
+  position: absolute;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #c0c0c0;
+  color: #000;
+  border: 3px solid;
+  border-color: #fff #808080 #808080 #fff;
+  font-size: 18px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.width-handle[hidden] {
+  display: none;
+}

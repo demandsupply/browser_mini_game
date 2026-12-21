@@ -383,3 +383,35 @@ export const LEVEL3 = {
   keypadBox: { x: 352, y: 140, w: 320, h: 340 },
   mirrorBox: { x: 352, y: 488, w: 320, h: 40 },
 } as const;
+
+/** GDD 8.4: level 4 numbers (ticks unless noted; positions in logical px). */
+export const LEVEL4 = {
+  /** `innerWidth` thresholds in CSS px. */
+  narrowMax: 800,
+  wideMin: 1150,
+  /** Small-screen case: wide from this width when the window fills the screen. */
+  wideSmallMin: 950,
+  screenMargin: 40,
+  /** The beam takes this many ticks to bend or to straighten (0.4 s). */
+  archTicks: 24,
+  /** Lift of the bent beam in px (bottom 232 -> 200). */
+  archLift: 32,
+  bannerTicks: 90,
+  deathTicks: 30,
+  kingFadeTicks: 30,
+  /** "Approach" distance in px (2 tiles). */
+  approachPx: 32,
+  /** Pip is at a point when his centre is within this distance. */
+  reachPx: 8,
+  /** Virtual width of the handle (ripiego), in window px. */
+  handle: { minW: 480, maxW: 1400, w: 24, h: 120 },
+  /** Fallback (GDD 8.4): the handle is there from the start. */
+  handleAlways: false as boolean,
+  beamColor: '#c68642',
+  beamNail: '#5f6b78',
+  beamThickness: 8,
+  ropeColor: '#e0c9a6',
+  ropeThickness: 2,
+  ropeSag: 40,
+  knotEvery: 16,
+} as const;

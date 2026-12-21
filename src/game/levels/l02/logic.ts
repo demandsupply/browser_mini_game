@@ -272,6 +272,7 @@ export function createLevel2(opts: Level2Options): Level2 {
         hudJitter: ticks % LEVEL2.hudJitter.period < LEVEL2.hudJitter.ticks ? LEVEL2.hudJitter.px : 0,
         hudVisible: true,
         level3: null,
+        level4: null,
       };
     },
     page(): PageView {
@@ -330,6 +331,8 @@ export function createLevel2(opts: Level2Options): Level2 {
     where,
     titleView: () => null,
     keypadSubmit: () => [],
+    setWindow: () => [],
+    setVirtualWidth: () => [],
     entity: () => null,
     snapshot,
     phase: () => phase,
