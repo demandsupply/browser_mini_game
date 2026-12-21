@@ -23,6 +23,8 @@ export type LevelEvent =
   | { readonly t: 'keypad'; readonly result: 'wrong' | 'right' }
   /** Opens a note of Marco (it is recorded as found). */
   | { readonly t: 'note'; readonly id: 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' }
+  /** Level 5: the page must be reloaded (`real`) or the reload is simulated (`simulated`, GDD 8.5 fallback). */
+  | { readonly t: 'reload'; readonly mode: 'real' | 'simulated' }
   | { readonly t: 'complete' }
   /** Saves progress: `checkpoint` may be `null` (level start) and `levelState` is level specific. */
   | {
@@ -35,7 +37,19 @@ export type LevelEvent =
   /** Starts a hint step of the level (`null` stops the hints). */
   | {
       readonly t: 'hint-step';
-      readonly id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | 'beam' | 'rope' | null;
+      readonly id:
+        | 'crack'
+        | 'climb'
+        | 'click'
+        | 'sneak'
+        | 'title'
+        | 'exit'
+        | 'beam'
+        | 'rope'
+        | 'key'
+        | 'stuck'
+        | 'door'
+        | null;
     };
 
 export interface Blobbo {
@@ -72,6 +86,21 @@ export interface LevelView {
   readonly level3: Level3View | null;
   /** Extra drawing data of level 4, `null` elsewhere. */
   readonly level4: Level4View | null;
+  /** Extra drawing data of level 5, `null` elsewhere. */
+  readonly level5: Level5View | null;
+}
+
+/** What the scene and the application draw for level 5 (GDD 8.5). */
+export interface Level5View {
+  /** The 14 bricks of the bridge (columns 12 to 25): ticks since the fall, or `null` while in place. */
+  readonly bricks: readonly (number | null)[];
+  readonly key: { readonly state: 'ground' | 'carried'; readonly x: number; readonly y: number };
+  readonly doorOpen: boolean;
+  readonly cp: { readonly x: number; readonly active: boolean };
+  /** The fake system window: `null` when closed. */
+  readonly alert: { readonly reload: boolean } | null;
+  readonly blackout: boolean;
+  readonly mode: 'fresh' | 'early' | 'back' | 'quiet';
 }
 
 /** What the scene and the application draw for level 4 (GDD 8.4); x in logical px of the world. */
@@ -175,6 +204,8 @@ export interface Room {
   setWindow(m: WindowMetrics): LevelEvent[];
   /** Level 4: virtual width of the handle. No-op elsewhere. */
   setVirtualWidth(v: number): LevelEvent[];
+  /** Level 5: a button of the fake system window. No-op elsewhere. */
+  alertButton(b: 'ok' | 'reload'): LevelEvent[];
   /** State of a named entity for the test API, or `null`. */
   entity(name: string): Record<string, unknown> | null;
 }

@@ -273,6 +273,7 @@ export function createLevel2(opts: Level2Options): Level2 {
         hudVisible: true,
         level3: null,
         level4: null,
+        level5: null,
       };
     },
     page(): PageView {
@@ -333,6 +334,7 @@ export function createLevel2(opts: Level2Options): Level2 {
     keypadSubmit: () => [],
     setWindow: () => [],
     setVirtualWidth: () => [],
+    alertButton: () => [],
     entity: () => null,
     snapshot,
     phase: () => phase,

@@ -1,5 +1,15 @@
 import Phaser from 'phaser';
-import { LEVEL1, LEVEL3, LEVEL4, LEVEL_SKY, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
+import {
+  LEVEL1,
+  LEVEL3,
+  LEVEL4,
+  LEVEL5,
+  LEVEL_SKY,
+  LOGICAL_HEIGHT,
+  LOGICAL_WIDTH,
+  PHYSICS,
+  TILE,
+} from '../config';
 import type { PipState } from '../game/entities/pip';
 import type { TextKey } from '../i18n/keys';
 import type { Level4View, LevelView } from '../game/room';
@@ -7,6 +17,7 @@ import { L04_Y } from '../game/levels/l04/data';
 import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
 import { FONT_TITLE } from '../render/fonts';
 import { TUBE_COL } from '../game/levels/l03/data';
+import { BRIDGE } from '../game/levels/l05/data';
 import type { SceneBridge } from './bridge';
 
 export const LEVEL_SCENE_KEY = 'Level';
@@ -51,6 +62,13 @@ interface Built {
   prompt: Phaser.GameObjects.Graphics | null;
   king: Phaser.GameObjects.Image | null;
   /** Level 4: the terrain tiles, the beam and the rope, and the sprites of the objects. */
+  l5: {
+    bricks: Phaser.GameObjects.Image[];
+    door: Phaser.GameObjects.Image;
+    key: Phaser.GameObjects.Image;
+    cp: Phaser.GameObjects.Image;
+    black: Phaser.GameObjects.Rectangle;
+  } | null;
   l4: {
     g: Phaser.GameObjects.Graphics;
     tiles: Phaser.GameObjects.TileSprite[];
@@ -127,6 +145,7 @@ export class LevelScene extends Phaser.Scene {
       cone: null,
       prompt: null,
       king: null,
+      l5: null,
       l4: null,
     };
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
@@ -156,6 +175,7 @@ export class LevelScene extends Phaser.Scene {
       return b;
     }
     const level3 = view.level3 !== null;
+    if (view.level5 !== null) b.l5 = this.buildLevel5(add);
     if (level3) this.buildLevel3(b, map, add);
     for (let row = 0; row < map.rows; row++) {
       for (let col = 0; col < map.cols; col++) {
@@ -164,6 +184,7 @@ export class LevelScene extends Phaser.Scene {
         const y = row * TILE;
         const tile = (key: string): Phaser.GameObjects.Image =>
           add(this.add.image(x, y, key).setOrigin(0, 0).setDepth(0));
+        if (b.l5 && this.buildLevel5Cell(b.l5, ch, col, row, add)) continue;
         if (ch === '#') tile(map.at(col, row - 1) === '#' ? 'tile_ground_fill' : 'tile_ground_top');
         else if (ch === '=') tile('tile_brick');
         else if (level3 && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
@@ -210,6 +231,80 @@ export class LevelScene extends Phaser.Scene {
       }
     }
     return b;
+  }
+
+  /** Level 5: the objects are created empty and placed by `drawLevel5`. */
+  private buildLevel5(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T): NonNullable<Built['l5']> {
+    return {
+      bricks: [],
+      door: add(this.add.image(0, 0, 'obj_door_locked').setOrigin(0, 0).setDepth(1)).setVisible(false),
+      key: add(this.add.image(0, 0, 'obj_key').setOrigin(0.5, 0.5).setDepth(6)),
+      cp: add(this.add.image(0, 0, 'obj_checkpoint_off').setOrigin(0, 0).setDepth(1)).setVisible(false),
+      black: add(
+        this.add
+          .rectangle(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT, 0x000000, 1)
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setDepth(100)
+          .setVisible(false),
+      ),
+    };
+  }
+
+  /** Places the static objects of level 5; true when the character was handled. */
+  private buildLevel5Cell(
+    l5: NonNullable<Built['l5']>,
+    ch: string,
+    col: number,
+    row: number,
+    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
+  ): boolean {
+    const x = col * TILE;
+    const y = row * TILE;
+    switch (ch) {
+      case 'x':
+        l5.bricks[col - BRIDGE.col0] = add(
+          this.add.image(x, y, 'tile_crumbling').setOrigin(0, 0).setDepth(0),
+        );
+        return true;
+      case 'L':
+        l5.door.setPosition(x, y + TILE - 32).setVisible(true);
+        return true;
+      case 'S':
+        add(this.add.image(x, y, 'obj_sign').setOrigin(0, 0).setDepth(1));
+        return true;
+      case 'N':
+        add(
+          this.add
+            .image(x + 3, y + 4, 'obj_note')
+            .setOrigin(0, 0)
+            .setDepth(1),
+        );
+        return true;
+      case 'C':
+        l5.cp.setPosition(x, y).setVisible(true);
+        return true;
+      case 'k':
+      case 'P':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private drawLevel5(view: LevelView, built: Built): void {
+    const v = view.level5;
+    const l5 = built.l5;
+    if (!v || !l5) return;
+    l5.bricks.forEach((img, i) => {
+      const t = v.bricks[i] ?? null;
+      img.setVisible(t === null || t < LEVEL5.brickFallTicks);
+      img.setY(BRIDGE.row * TILE + (t === null ? 0 : t * LEVEL5.brickFallSpeed));
+    });
+    l5.door.setTexture(v.doorOpen ? 'obj_door_open' : 'obj_door_locked');
+    l5.key.setPosition(v.key.x, v.key.y);
+    l5.cp.setTexture(v.cp.active ? 'obj_checkpoint_on' : 'obj_checkpoint_off');
+    l5.black.setVisible(v.blackout);
   }
 
   /** Level 3: tinted bricks behind the room, the lamp, the cone and the tube prompt. */
@@ -419,6 +514,7 @@ export class LevelScene extends Phaser.Scene {
   private drawView(view: LevelView, built: Built, ticks: number): void {
     this.drawLevel3(view, built, ticks);
     this.drawLevel4(view, built, ticks);
+    this.drawLevel5(view, built);
     for (const [id, img] of built.blocks) {
       img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
     }

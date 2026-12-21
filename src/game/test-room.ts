@@ -38,6 +38,7 @@ export function createTestRoom(): Room {
     keypadSubmit: () => [],
     setWindow: () => [],
     setVirtualWidth: () => [],
+    alertButton: () => [],
     entity: () => null,
   };
 }

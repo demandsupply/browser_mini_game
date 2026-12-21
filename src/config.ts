@@ -301,6 +301,7 @@ export const LEVEL_SKY: Readonly<Record<number, number>> = {
   2: 0x7fb8d9,
   3: 0x7fb8d9,
   4: 0x7fb8d9,
+  5: 0x4a4e69,
 };
 
 /** GDD 8.2: level 2 numbers (ticks unless noted; positions in stage px). */
@@ -414,4 +415,24 @@ export const LEVEL4 = {
   ropeThickness: 2,
   ropeSag: 40,
   knotEvery: 16,
+} as const;
+
+/** GDD 8.5: level 5 numbers (ticks unless noted; positions in px). */
+export const LEVEL5 = {
+  bannerTicks: 90,
+  /** One brick of the bridge falls every 5 ticks (80 ms), from the right. */
+  brickEvery: 5,
+  collapse01At: 30,
+  collapse02At: 150,
+  /** `l05.stuck.01` comes 4 s after the last brick. */
+  stuckDelay: 240,
+  deathTicks: 30,
+  flickerTicks: 30,
+  reachPx: 8,
+  signPx: 16,
+  brickFallTicks: 12,
+  brickFallSpeed: 3,
+  keyBob: { amp: 1, period: 60 },
+  /** Fallback (GDD 8.5): the reload button is there from the start and the reload is simulated. */
+  simulatedReload: false as boolean,
 } as const;

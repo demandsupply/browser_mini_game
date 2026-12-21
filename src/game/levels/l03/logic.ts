@@ -411,6 +411,7 @@ export function createLevel3(opts: Level3Options): Level3 {
           tubePrompt: prompt && phase === 'sneak',
         },
         level4: null,
+        level5: null,
       };
     },
     dialogueDone() {
@@ -438,6 +439,7 @@ export function createLevel3(opts: Level3Options): Level3 {
     },
     setWindow: () => [],
     setVirtualWidth: () => [],
+    alertButton: () => [],
     keypadSubmit(digits) {
       if (phase !== 'title') return [];
       if (digits === code) {

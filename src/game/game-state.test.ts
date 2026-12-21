@@ -181,3 +181,14 @@ describe('settings and games', () => {
     expect(store.load(1, 2).save.levelState).toEqual({ cracks: 1, counterTouched: false });
   });
 });
+
+describe('reload counter', () => {
+  it('countReload raises stats.reloads and writes the store', () => {
+    const { gs, store } = make();
+    gs.jumpTo(5, null, 'it', 1, 1);
+    expect(gs.save().stats.reloads).toBe(0);
+    gs.countReload();
+    expect(gs.save().stats.reloads).toBe(1);
+    expect(store.load(1, 1).save.stats.reloads).toBe(1);
+  });
+});

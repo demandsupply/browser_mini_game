@@ -1,7 +1,7 @@
 {
   "versione": 1,
   "fase": "F15",
-  "passo": "inizio",
+  "passo": "chiusura",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
@@ -10,7 +10,7 @@
   "giri_fase": 7,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "chiusura: F14 squash-merged in main, tag fase-F14",
+  "ultimo_esito": "verifica-finale: verify:full verde",
   "fasi_completate": [
     "F01",
     "F02",
@@ -37,5 +37,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T13:56:03.459Z"
+  "aggiornato": "2026-12-21T14:27:22.689Z"
 }

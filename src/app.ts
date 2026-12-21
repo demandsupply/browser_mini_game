@@ -6,6 +6,7 @@ import {
   LEVEL2,
   LEVEL3,
   LEVEL4,
+  LEVEL5,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   PHYSICS,
@@ -42,6 +43,9 @@ import { L03_HINTS } from './game/levels/l03/data';
 import { createLevel3 } from './game/levels/l03/logic';
 import { L04_HINTS } from './game/levels/l04/data';
 import { createLevel4 } from './game/levels/l04/logic';
+import { L05_HINTS } from './game/levels/l05/data';
+import { createLevel5 } from './game/levels/l05/logic';
+import { mountFakeAlert } from './dom/ui/fake-alert';
 import { createTitleScroller, formatCode, titleWindow } from './game/levels/l03/title-scroll';
 import { createKeypad } from './dom/ui/keypad';
 import { mountWidthHandle } from './dom/ui/width-handle';
@@ -194,6 +198,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         BUBBLE.perCharTicks * i18n.t(key, { name: gs.save().name ?? i18n.t('ui.name.default') }).length,
     );
   const schedule = createTitleSchedule(createRng(gs.save().seed).fork('title'));
+  /** First room of a level built in this page counts as a page load (GDD 8.5); test jumps (`?level`) do not. */
+  let pageLoad = test?.level == null;
+  let levelStart: { loaded: boolean; flicker: boolean } = { loaded: false, flicker: false };
+  /** Start imposed by a simulated reload (GDD 8.5 fallback). */
+  let forcedStart: { loaded: boolean; flicker: boolean } | null = null;
   const room = createRoomHolder(() => {
     const save = gs.save();
     const coins = save.levelState.coins;
@@ -219,6 +228,15 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         levelState: save.levelState,
         bubbleTicks,
         handleAlways: LEVEL4.handleAlways,
+      });
+    }
+    if (gs.level() === 5) {
+      return createLevel5({
+        checkpoint: save.checkpoint,
+        levelState: save.levelState,
+        start: levelStart,
+        simulated: !store.available || LEVEL5.simulatedReload,
+        bubbleTicks,
       });
     }
     return createTestRoom();
@@ -258,14 +276,20 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const consoleMessages = createConsoleMessages({ console: services.console, i18n });
   const halted = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden || leader.isPaused();
   /** Logical pause: panels, small window, hidden tab, dialogues and the name window (GDD 6.2). */
-  const paused = (): boolean => halted() || dialogue.isOpen() || nameWindow.isOpen() || notes.isOpen();
+  const paused = (): boolean =>
+    halted() || dialogue.isOpen() || nameWindow.isOpen() || notes.isOpen() || fakeAlert.isOpen();
   const textParams = (): { name: string; n: number } => ({
     name: gs.save().name ?? i18n.t('ui.name.default'),
     n: room.current.view()?.level4?.largeN ?? LEVEL4.wideMin,
   });
   const syncKeys = (): void => {
     keys.setEnabled(
-      !ui.isOpen() && !leader.isPaused() && !dialogue.isOpen() && !nameWindow.isOpen() && !notes.isOpen(),
+      !ui.isOpen() &&
+        !leader.isPaused() &&
+        !dialogue.isOpen() &&
+        !nameWindow.isOpen() &&
+        !notes.isOpen() &&
+        !fakeAlert.isOpen(),
     );
   };
   // The panel layer is emptied by the panel stack, so dialogues, bubbles and the name window have their own.
@@ -284,9 +308,19 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       leader.isPaused() ||
       stage.isTooSmall() ||
       dialogue.isOpen() ||
-      notes.isOpen(),
+      notes.isOpen() ||
+      fakeAlert.isOpen(),
     onSubmit: (digits) => {
       handleLevelEvents(room.current.keypadSubmit(digits));
+    },
+  });
+  const fakeAlert = mountFakeAlert({
+    layer: dialogueLayer,
+    i18n,
+    onButton: (b) => {
+      eventLog.push(`alert:${b}`);
+      handleLevelEvents(room.current.alertButton(b));
+      syncAlert();
     },
   });
   const dialogue = createDialogueUi({
@@ -309,6 +343,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           fn();
         });
         renderPage();
+        syncAlert();
       }
     },
   });
@@ -447,12 +482,32 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           hints.start(e.id === null ? null : hintStep(e.id));
           if (e.id === null) hintBubbles.hide();
           break;
+        case 'reload':
+          eventLog.push(`reload:${e.mode}`);
+          if (e.mode === 'real') services.nav.reload();
+          else {
+            // Fallback: the world is rebuilt as after a page load, after a black flicker.
+            forcedStart = { loaded: true, flicker: true };
+            gs.goto('level', 5);
+          }
+          break;
         case 'complete':
           eventLog.push('complete');
           gs.advanceLevel((gs.level() ?? 1) + 1);
           break;
       }
     }
+  }
+
+  /** Shows or hides the fake window of level 5 as the logic says; the keys follow. */
+  function syncAlert(): void {
+    const want = levelOpen() ? (room.current.view()?.level5?.alert ?? null) : null;
+    const was = fakeAlert.isOpen();
+    fakeAlert.render(want);
+    if (was === (want !== null)) return;
+    // A key still held (Enter closes the window) must not count as a new press.
+    prevMask = keys.mask() | simMask;
+    syncKeys();
   }
 
   /** Name window (GDD 8.1): saves the name (or the default one), then `then` decides what follows. */
@@ -577,6 +632,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   });
   let canvasW: number = LOGICAL_WIDTH;
   function syncCanvas(): void {
+    syncAlert();
     const v = inLevel4() ? room.current.view()?.level4 : null;
     if (!v) {
       if (canvasW !== LOGICAL_WIDTH) {
@@ -628,6 +684,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         dialogue.tick();
         return;
       }
+      if (fakeAlert.isOpen()) return;
       const unlocked = hints.tick(true);
       if (unlocked !== null) {
         eventLog.push(`hint:${unlocked}`);
@@ -766,6 +823,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     );
     stage.setFreeWidth(screen === 'level' && gs.level() === 4);
     if (screen === 'level') {
+      const start = forcedStart ?? { loaded: pageLoad, flicker: false };
+      forcedStart = null;
+      pageLoad = false;
+      levelStart = start;
+      if (start.loaded && gs.level() === 5) gs.countReload();
       room.reset();
       levelTicks = 0;
       hints.start(levelHints(gs.level(), gs.save().checkpoint));
@@ -943,6 +1005,7 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
     return { id: 'flag', keys: ['l01.hint.s1', 'l01.hint.s2', 'l01.hint.s3'] };
   }
   if (level === 2) return L02_HINTS[checkpoint === 'page' ? 'climb' : 'crack'];
+  if (level === 5) return L05_HINTS[checkpoint === 'key' ? 'door' : 'key'];
   if (level === 4) return L04_HINTS[checkpoint === 'c1' ? 'rope' : 'beam'];
   if (level === 3)
     return L03_HINTS[checkpoint === 'title' ? 'title' : checkpoint === 'gate' ? 'exit' : 'sneak'];
@@ -950,7 +1013,10 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
 }
 
 /** Hint step started by a level event. */
-function hintStep(id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | 'beam' | 'rope'): HintStep {
+function hintStep(
+  id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | 'beam' | 'rope' | 'key' | 'stuck' | 'door',
+): HintStep {
+  if (id === 'key' || id === 'stuck' || id === 'door') return L05_HINTS[id];
   if (id === 'beam' || id === 'rope') return L04_HINTS[id];
   return id === 'sneak' || id === 'title' || id === 'exit' ? L03_HINTS[id] : L02_HINTS[id];
 }

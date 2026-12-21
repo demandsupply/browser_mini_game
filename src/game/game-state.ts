@@ -50,6 +50,8 @@ export interface GameState {
   addDeath(): void;
   /** Moves on to the next level without a loading screen (GDD 8.1): fresh checkpoint and level state. */
   advanceLevel(next: number): void;
+  /** Counts a page load of level 5 (GDD 8.5: every load there increments `stats.reloads`). */
+  countReload(): void;
   /** Starts from scratch keeping language, warning acknowledgement and settings (GDD 6.3). */
   newGame(seed: number, now: number): void;
   continueGame(): void;
@@ -144,6 +146,10 @@ export function createGameState(o: GameStateOptions): GameState {
     },
     addDeath() {
       save = { ...save, stats: { ...save.stats, deaths: save.stats.deaths + 1 } };
+      persist();
+    },
+    countReload() {
+      save = { ...save, stats: { ...save.stats, reloads: save.stats.reloads + 1 } };
       persist();
     },
     advanceLevel(next) {
