@@ -1,16 +1,16 @@
 {
   "versione": 1,
-  "fase": "F13",
-  "passo": "chiusura",
+  "fase": "F14",
+  "passo": "inizio",
   "passo_rientro": null,
-  "ciclo_review": 1,
+  "ciclo_review": 0,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
   "giri_fase": 8,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "verifica-finale: verify:full verde, passa a chiusura",
+  "ultimo_esito": "chiusura: F13 unita in main, tag fase-F13",
   "fasi_completate": [
     "F01",
     "F02",
@@ -26,7 +26,8 @@
     "F09B",
     "F10",
     "F11",
-    "F12"
+    "F12",
+    "F13"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -35,5 +36,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T08:59:19.731Z"
+  "aggiornato": "2026-12-21T08:59:47.313Z"
 }
