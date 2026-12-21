@@ -274,6 +274,7 @@ export function createLevel5(opts: Level5Options): Level5 {
         hudVisible: false,
         level3: null,
         level4: null,
+        level6: null,
         level5: {
           bricks: [...bricks],
           key: keyView(),

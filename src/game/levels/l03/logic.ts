@@ -412,6 +412,7 @@ export function createLevel3(opts: Level3Options): Level3 {
         },
         level4: null,
         level5: null,
+        level6: null,
       };
     },
     dialogueDone() {

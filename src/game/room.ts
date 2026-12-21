@@ -49,6 +49,9 @@ export type LevelEvent =
         | 'key'
         | 'stuck'
         | 'door'
+        | 'open'
+        | 'gate'
+        | 'bridge'
         | null;
     };
 
@@ -88,6 +91,31 @@ export interface LevelView {
   readonly level4: Level4View | null;
   /** Extra drawing data of level 5, `null` elsewhere. */
   readonly level5: Level5View | null;
+  /** Extra drawing data of level 6, `null` elsewhere. */
+  readonly level6: Level6View | null;
+}
+
+/** What the scene and the application draw for level 6 (GDD 8.6). */
+export interface Level6View {
+  readonly role: 'A' | 'B';
+  readonly status: 'active' | 'moved' | 'doneOther' | 'done';
+  /** Pip is drawn in this tab. */
+  readonly pipHere: boolean;
+  readonly peer: 'none' | 'alive' | 'lost';
+  /** Gate (tab A): `lift` in tiles (0 to 4). */
+  readonly gate: { readonly lift: number; readonly open: boolean };
+  /** Bridge (tab B): tiles out (0 to 12). */
+  readonly bridge: { readonly tiles: number; readonly full: boolean };
+  readonly statues: readonly { readonly col: number; readonly flip: boolean }[];
+  /** The DOM link to open the other half is shown. */
+  readonly linkVisible: boolean;
+  /** Tab A shows `l06.left_a` (Pip went to the other tab). */
+  readonly leftShown: boolean;
+  /** Tab B shows `l06.b.empty` (Pip is not here). */
+  readonly empty: boolean;
+  /** The single-tab fallback must be offered (two failed link clicks). */
+  readonly singleOffered: boolean;
+  readonly door: { readonly x: number };
 }
 
 /** What the scene and the application draw for level 5 (GDD 8.5). */
@@ -206,6 +234,8 @@ export interface Room {
   setVirtualWidth(v: number): LevelEvent[];
   /** Level 5: a button of the fake system window. No-op elsewhere. */
   alertButton(b: 'ok' | 'reload'): LevelEvent[];
+  /** Room cleanup (timers and bus subscriptions); optional. */
+  dispose?(): void;
   /** State of a named entity for the test API, or `null`. */
   entity(name: string): Record<string, unknown> | null;
 }

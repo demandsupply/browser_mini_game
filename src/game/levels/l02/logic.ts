@@ -274,6 +274,7 @@ export function createLevel2(opts: Level2Options): Level2 {
         level3: null,
         level4: null,
         level5: null,
+        level6: null,
       };
     },
     page(): PageView {

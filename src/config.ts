@@ -302,6 +302,7 @@ export const LEVEL_SKY: Readonly<Record<number, number>> = {
   3: 0x7fb8d9,
   4: 0x7fb8d9,
   5: 0x4a4e69,
+  6: 0x4a4e69,
 };
 
 /** GDD 8.2: level 2 numbers (ticks unless noted; positions in stage px). */
@@ -435,4 +436,29 @@ export const LEVEL5 = {
   keyBob: { amp: 1, period: 60 },
   /** Fallback (GDD 8.5): the reload button is there from the start and the reload is simulated. */
   simulatedReload: false as boolean,
+} as const;
+
+/** GDD 8.6: level 6 numbers (ticks unless noted; times in ms; lengths in px or tiles). */
+export const LEVEL6 = {
+  bannerTicks: 90,
+  /** The gate rises 1 tile per second while A is unwatched: 4 s cumulative. */
+  gateTicks: 240,
+  /** The bridge grows 4 tiles per second while B is unwatched: 3 s cumulative. */
+  bridgeTicks: 180,
+  gateTiles: 4,
+  bridgeTiles: 12,
+  /** Most unwatched ticks added in one go (GDD 8.6). */
+  maxAddTicks: 600,
+  /** An unwatched period of at least 1 s makes the statues move. */
+  statueMinTicks: 60,
+  statueRange: 3,
+  ackTimeoutMs: 2000,
+  byeGraceMs: 3000,
+  peerProbeMs: 3000,
+  helloTimeoutMs: 10000,
+  helloFails: 2,
+  signPx: 16,
+  reachPx: 8,
+  nearGateTiles: 2,
+  deathTicks: 30,
 } as const;

@@ -44,6 +44,7 @@ import { createLevel3 } from './game/levels/l03/logic';
 import { L04_HINTS } from './game/levels/l04/data';
 import { createLevel4 } from './game/levels/l04/logic';
 import { L05_HINTS } from './game/levels/l05/data';
+import { L06_HINTS } from './game/levels/l06/data';
 import { createLevel5 } from './game/levels/l05/logic';
 import { mountFakeAlert } from './dom/ui/fake-alert';
 import { createTitleScroller, formatCode, titleWindow } from './game/levels/l03/title-scroll';
@@ -1014,8 +1015,23 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
 
 /** Hint step started by a level event. */
 function hintStep(
-  id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | 'beam' | 'rope' | 'key' | 'stuck' | 'door',
+  id:
+    | 'crack'
+    | 'climb'
+    | 'click'
+    | 'sneak'
+    | 'title'
+    | 'exit'
+    | 'beam'
+    | 'rope'
+    | 'key'
+    | 'stuck'
+    | 'door'
+    | 'open'
+    | 'gate'
+    | 'bridge',
 ): HintStep {
+  if (id === 'open' || id === 'gate' || id === 'bridge') return L06_HINTS[id];
   if (id === 'key' || id === 'stuck' || id === 'door') return L05_HINTS[id];
   if (id === 'beam' || id === 'rope') return L04_HINTS[id];
   return id === 'sneak' || id === 'title' || id === 'exit' ? L03_HINTS[id] : L02_HINTS[id];
