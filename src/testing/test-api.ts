@@ -94,6 +94,7 @@ export function attach(app: App): void {
         ghosts: save.ghosts.length,
         settings: save.settings,
         tick: app.ticks(),
+        glitch: app.glitch(),
         tab: app.tabState(),
         audio: { ...app.audio(), muted: save.settings.muted },
         perf: { tickMsP95: 0, activeObjects: 0 },
@@ -132,6 +133,13 @@ export function attach(app: App): void {
     /** Test-only: bubble above Pip. */
     showBubble(key: string) {
       app.showBubble(key as TextKey);
+    },
+    /** Test-only: forces the glitch table of a level (or `menu`/`post`). */
+    setGlitchLevel(ctx: number | 'menu' | 'post') {
+      app.setGlitchContext(ctx);
+    },
+    triggerGlitch(t: 'turn' | 'resize' | 'arrive' | 'calm' | 'flash') {
+      app.triggerGlitch(t);
     },
     hints: () => app.hints(),
     /** Test-only: starts the three level 1 hints as a step (real levels define their own). */

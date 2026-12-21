@@ -1,3 +1,4 @@
+import type { GlitchFrame } from '../core/glitch/director';
 import type { Room } from '../game/test-room';
 import type { TitleFrame } from '../game/title-schedule';
 import type { I18n } from '../i18n/i18n';
@@ -9,6 +10,8 @@ export interface SceneBridge {
   ticks(): number;
   titleFrame(): TitleFrame;
   room(): Room;
+  /** Effects of the GlitchDirector for the current tick (GDD 4.3). */
+  glitch(): GlitchFrame;
   /** Called by every scene once its objects exist. */
   sceneReady(key: string): void;
   /** Called on each rendered frame with the elapsed real time (ms): drives the fixed stepper. */

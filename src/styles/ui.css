@@ -358,3 +358,27 @@ input:focus-visible {
   margin-bottom: 14px;
   white-space: pre-wrap;
 }
+
+/* frame-crack (GDD 4.3): cracks over the canvas border */
+.frame-crack {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 3px rgba(40, 40, 40, 0.55);
+}
+.frame-crack[hidden] {
+  display: none;
+}
+.frame-crack svg {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 14%;
+  height: 100%;
+}
+.frame-crack-line {
+  fill: none;
+  stroke: #1a1a1a;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}

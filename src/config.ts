@@ -151,3 +151,105 @@ export const BUBBLE = {
 
 /** GDD 8.1: allowed player names, applied after `trim`. */
 export const NAME_RULE = { maxLength: 16, pattern: /^[\p{L}\p{N} '-]{1,16}$/u } as const;
+
+/** GDD 4.3: per-level deterioration effects. Rates are events per minute; durations are in ticks. */
+export interface LevelGlitch {
+  readonly intensity: number;
+  readonly jitter?: { readonly perMin: number; readonly amp: number };
+  /** Constant chroma offset in px. */
+  readonly chroma?: number;
+  readonly bleed?: { readonly sat: number; readonly hue: number };
+  readonly scanline?: { readonly perMin: number; readonly maxH: number };
+  readonly blocks?: { readonly perMin: number; readonly max: number };
+  readonly quantize?: number;
+  readonly vignette?: number;
+  readonly ghostTrail?: boolean;
+  readonly flash?: { readonly everyS: number };
+  readonly crack?: 'cracked';
+}
+
+export const GLITCH_LEVELS: Readonly<Record<number, LevelGlitch>> = {
+  1: { intensity: 0 },
+  2: { intensity: 0.15, crack: 'cracked', jitter: { perMin: 2, amp: 1 }, chroma: 1 },
+  3: {
+    intensity: 0.25,
+    bleed: { sat: 0.9, hue: 5 },
+    scanline: { perMin: 3, maxH: 6 },
+    jitter: { perMin: 3, amp: 1 },
+  },
+  4: {
+    intensity: 0.3,
+    bleed: { sat: 0.9, hue: 5 },
+    scanline: { perMin: 3, maxH: 6 },
+    jitter: { perMin: 3, amp: 1 },
+  },
+  5: {
+    intensity: 0.45,
+    bleed: { sat: 0.75, hue: 10 },
+    scanline: { perMin: 5, maxH: 8 },
+    blocks: { perMin: 2, max: 1 },
+    vignette: 0.2,
+  },
+  6: {
+    intensity: 0.55,
+    bleed: { sat: 0.75, hue: 10 },
+    scanline: { perMin: 5, maxH: 8 },
+    blocks: { perMin: 2, max: 1 },
+    quantize: 16,
+    vignette: 0.2,
+  },
+  7: {
+    intensity: 0.7,
+    bleed: { sat: 0.6, hue: 18 },
+    scanline: { perMin: 8, maxH: 10 },
+    blocks: { perMin: 6, max: 3 },
+    quantize: 10,
+    vignette: 0.35,
+    ghostTrail: true,
+    flash: { everyS: 20 },
+  },
+  8: { intensity: 0.6, scanline: { perMin: 4, maxH: 8 }, jitter: { perMin: 2, amp: 1 } },
+  9: {
+    intensity: 0.9,
+    bleed: { sat: 0.5, hue: 25 },
+    scanline: { perMin: 10, maxH: 12 },
+    blocks: { perMin: 8, max: 4 },
+    quantize: 8,
+    chroma: 2,
+    vignette: 0.45,
+    ghostTrail: true,
+    flash: { everyS: 15 },
+  },
+  10: { intensity: 0.1, vignette: 0.1 },
+};
+
+/** GDD 4.3: every other parameter of the GlitchDirector. */
+export const GLITCH = {
+  menuIntensity: 0.02,
+  reduceIntensity: 0.15,
+  reduceChroma: 1,
+  reduceScanlinePerMin: 1,
+  jitterTicks: 2,
+  scanlineTicks: 3,
+  scanlineMinH: 4,
+  scanlineMinDx: 4,
+  scanlineMaxDx: 16,
+  blocksTicks: 4,
+  blocksMinSize: 8,
+  blocksMaxSize: 48,
+  flashTicks: 2,
+  /** Photosensitivity limiter (GDD 4.3): at most this many flashes in any window. */
+  flashMaxPerWindow: 3,
+  flashWindowTicks: TICKS_PER_SECOND,
+  /** Random spread of the interval between two events of the same kind. */
+  intervalSpread: 0.2,
+  /** Level 1 / level 4 / level 10 one-off triggers. */
+  turnChromaTicks: 20,
+  resizeChromaTicks: 20,
+  calmTicks: 4 * TICKS_PER_SECOND,
+  calmIntensity: 0.3,
+  /** Ghost trail alphas (GDD 4.3). */
+  ghostAlphas: [0.3, 0.2, 0.1],
+  /** Intensity ramp of level 1 after the flag. */
+  level1Intensity: 0.15,
+} as const;

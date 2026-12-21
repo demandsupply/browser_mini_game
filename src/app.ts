@@ -29,6 +29,13 @@ import { createTitleSchedule, type TitleFrame } from './game/title-schedule';
 import { i18n, type Lang } from './i18n/i18n';
 import { faviconCanvas } from './render/favicon';
 import { BootScene } from './scenes/BootScene';
+import {
+  createGlitchDirector,
+  type GlitchContext,
+  type GlitchFrame,
+  type GlitchTrigger,
+} from './core/glitch/director';
+import { mountFrameCrack } from './dom/ui/frame-crack';
 import type { SceneBridge } from './scenes/bridge';
 import { LEVEL_SCENE_KEY, LevelScene } from './scenes/LevelScene';
 import { TITLE_SCENE_KEY, TitleScene } from './scenes/TitleScene';
@@ -88,6 +95,10 @@ export interface App {
   askName(): void;
   /** Log of dialogue and name events, for the test API. */
   events(): string[];
+  /** Current GlitchDirector frame and level override (test API). */
+  glitch(): GlitchFrame;
+  setGlitchContext(ctx: GlitchContext): void;
+  triggerGlitch(t: GlitchTrigger): void;
   /** Audio state for the test API. */
   audio(): { state: AudioState; theme: string | null };
 }
@@ -154,6 +165,12 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   );
   const schedule = createTitleSchedule(createRng(gs.save().seed).fork('title'));
   const room = createTestRoomHolder();
+  const glitchDirector = createGlitchDirector({
+    rng: createRng(gs.save().seed).fork('glitch'),
+    reduce: () => gs.save().settings.reduceGlitch,
+  });
+  const frameCrack = mountFrameCrack(stage.canvasHost);
+  let glitchFrame: GlitchFrame = glitchDirector.tick();
   let simTicks = 0;
   let simMask = 0;
   let prevMask = 0;
@@ -240,6 +257,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   function tick(): void {
     if (halted() && levelOpen()) return;
     simTicks++;
+    glitchFrame = glitchDirector.tick();
+    frameCrack.set(glitchFrame.frameCrack);
     if (levelOpen()) {
       bubbles.tick();
       hintBubbles.tick();
@@ -269,6 +288,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     ticks: () => simTicks,
     titleFrame: () => titleFrame,
     room: () => room.current,
+    glitch: () => glitchFrame,
     sceneReady(key) {
       readyScene = key;
     },
@@ -377,6 +397,9 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     prevMask = 0;
     director.play(musicFor(screen, gs.level()));
     if (screen === 'level') room.reset();
+    glitchDirector.setContext(
+      screen === 'level' ? Math.max(gs.level() ?? 1, 1) : screen === 'post' ? 'post' : 'menu',
+    );
     dialogue.setLevel(screen === 'level' ? gs.level() : null);
     if (screen !== 'level') {
       bubbles.hide();
@@ -470,6 +493,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     ready: () => readyScene === sceneFor(gs.screen()),
     ticks: () => simTicks,
     room: () => room.current,
+    glitch: () => glitchFrame,
+    setGlitchContext: (c) => {
+      glitchDirector.setContext(c);
+    },
+    triggerGlitch: (t) => {
+      glitchDirector.trigger(t);
+    },
     step: (n) => {
       stepper.step(n);
     },

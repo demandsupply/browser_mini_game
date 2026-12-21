@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
+import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
 import type { SceneBridge } from './bridge';
 
 export const LEVEL_SCENE_KEY = 'Level';
@@ -8,6 +9,7 @@ export const LEVEL_SCENE_KEY = 'Level';
 export class LevelScene extends Phaser.Scene {
   private readonly bridge: SceneBridge;
   private pip?: Phaser.GameObjects.Image;
+  private fx: GlitchFx | undefined;
 
   constructor(bridge: SceneBridge) {
     super(LEVEL_SCENE_KEY);
@@ -21,6 +23,11 @@ export class LevelScene extends Phaser.Scene {
       this.add.image(x, (rows - 1) * TILE, 'tile_ground_top').setOrigin(0, 0);
     }
     this.pip = this.add.image(0, 0, 'pip_idle_0').setOrigin(0, 0);
+    this.fx = createGlitchFx(this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.fx?.destroy();
+      this.fx = undefined;
+    });
     this.draw();
     this.bridge.sceneReady(LEVEL_SCENE_KEY);
   }
@@ -44,6 +51,7 @@ export class LevelScene extends Phaser.Scene {
       pip.y + PHYSICS.hitboxH - PHYSICS.spriteH,
     );
     this.pip.setFlipX(pip.facing < 0);
+    this.fx?.apply(this.bridge.glitch());
   }
 
   override update(_time: number, delta: number): void {
