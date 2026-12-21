@@ -1,6 +1,6 @@
 /** Composition root: services, save, game state, stage, DOM panels and Phaser, wired together. */
 import Phaser from 'phaser';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, SESSION, STAGE } from './config';
+import { LEVEL1, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, SESSION, STAGE } from './config';
 import { makeInput } from './core/input';
 import { createRng } from './core/rng';
 import { createSaveStore } from './core/save/store';
@@ -24,7 +24,9 @@ import { createUi, type PanelId, type Ui } from './dom/ui/ui';
 import { mountLangButton } from './dom/ui/lang-button';
 import { mountStage, type Stage } from './dom/stage';
 import { createGameState, type GameState, type Screen } from './game/game-state';
-import { createTestRoom, type Room } from './game/test-room';
+import { createLevel1 } from './game/levels/l01/logic';
+import type { LevelEvent, Room } from './game/room';
+import { createTestRoom } from './game/test-room';
 import { createTitleSchedule, type TitleFrame } from './game/title-schedule';
 import { i18n, type Lang } from './i18n/i18n';
 import { faviconCanvas } from './render/favicon';
@@ -92,7 +94,7 @@ export interface App {
   /**
    * Name window (GDD 8.1): saves the name (or the default one) and opens `l01.twist.10` / `l01.twist.10_skip`.
    */
-  askName(): void;
+  askName(followUp?: readonly TextKey[]): void;
   /** Log of dialogue and name events, for the test API. */
   events(): string[];
   /** Current GlitchDirector frame and level override (test API). */
@@ -164,7 +166,17 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     { manual: test?.manual ?? false },
   );
   const schedule = createTitleSchedule(createRng(gs.save().seed).fork('title'));
-  const room = createTestRoomHolder();
+  const room = createRoomHolder(() => {
+    const save = gs.save();
+    const coins = save.levelState.coins;
+    return gs.level() === 1
+      ? createLevel1({
+          checkpoint: save.checkpoint,
+          coins: typeof coins === 'number' ? coins : 0,
+          completions: store.loadMeta().completions,
+        })
+      : createTestRoom();
+  });
   const glitchDirector = createGlitchDirector({
     rng: createRng(gs.save().seed).fork('glitch'),
     reduce: () => gs.save().settings.reduceGlitch,
@@ -172,6 +184,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const frameCrack = mountFrameCrack(stage.canvasHost);
   let glitchFrame: GlitchFrame = glitchDirector.tick();
   let simTicks = 0;
+  let levelTicks = 0;
   let simMask = 0;
   let prevMask = 0;
   let titleFrame: TitleFrame = { looking: false, logoGlitch: false };
@@ -210,6 +223,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       eventLog.push(open && key ? `dialogue:${key}` : 'dialogue:end');
       prevMask = 0;
       syncKeys();
+      if (open && key) handleLevelEvents(room.current.dialogueLine(key));
       if (!open) {
         const run = afterDialogue.splice(0);
         run.forEach((fn) => {
@@ -240,7 +254,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   });
   const pipAnchor = (): { x: number; y: number } => {
     const p = room.current.pip();
-    return { x: (p.x + PHYSICS.hitboxW / 2) * zoom, y: p.y * zoom };
+    const camX = room.current.view()?.cameraX ?? 0;
+    return { x: (p.x + PHYSICS.hitboxW / 2 - Math.round(camX)) * zoom, y: p.y * zoom };
   };
   const sayHint = (key: TextKey): void => {
     bubbles.hide();
@@ -253,6 +268,73 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       hintBubbles.show('ui.hint.none', {}, pipAnchor);
     } else sayHint(last);
   };
+
+  /** Carries out what the level asks for (GDD 8.1 sequence, checkpoints, deaths). */
+  function handleLevelEvents(events: readonly LevelEvent[]): void {
+    for (const e of events) {
+      switch (e.t) {
+        case 'sfx':
+          director.sfx(e.key);
+          break;
+        case 'checkpoint':
+          gs.saveCheckpoint(e.id, { coins: e.coins });
+          eventLog.push(`checkpoint:${e.id}`);
+          break;
+        case 'flag':
+          gs.saveCheckpoint(LEVEL1.flagCheckpointId, { coins: e.coins });
+          hints.start(null);
+          bubbles.hide();
+          hintBubbles.hide();
+          eventLog.push('flag');
+          break;
+        case 'death':
+          gs.addDeath();
+          eventLog.push('death');
+          break;
+        case 'music-stop':
+          // Ripiego (DECISIONI): the slow-down glide is replaced by a stop.
+          director.play(null);
+          break;
+        case 'dialogue': {
+          const owner = room.current;
+          dialogue.open(e.keys);
+          afterDialogue.push(() => {
+            if (room.current === owner) handleLevelEvents(owner.dialogueDone());
+          });
+          break;
+        }
+        case 'name-prompt': {
+          const owner = room.current;
+          eventLog.push('name-prompt');
+          promptName((picked) => {
+            if (room.current === owner) handleLevelEvents(owner.nameChosen(picked !== null));
+          });
+          break;
+        }
+        case 'glitch':
+          glitchDirector.trigger(e.trigger);
+          break;
+        case 'bubble':
+          bubbles.show(e.key, {}, undefined, undefined, e.ticks);
+          break;
+        case 'complete':
+          eventLog.push('complete');
+          gs.advanceLevel(2);
+          break;
+      }
+    }
+  }
+
+  /** Name window (GDD 8.1): saves the name (or the default one), then `then` decides what follows. */
+  function promptName(then: (picked: string | null) => void): void {
+    nameWindow.open((picked) => {
+      gs.setName(picked ?? i18n.t('ui.name.default'));
+      syncKeys();
+      eventLog.push('name');
+      then(picked);
+    });
+    syncKeys();
+  }
 
   function tick(): void {
     if (halted() && levelOpen()) return;
@@ -276,7 +358,9 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         sayHint(unlocked);
       }
       const mask = keys.mask() | simMask;
-      room.current.tick(makeInput(mask, prevMask));
+      levelTicks++;
+      room.current.setAid(hints.aidActive());
+      handleLevelEvents(room.current.tick(makeInput(mask, prevMask)));
       prevMask = mask;
     } else {
       titleFrame = schedule.tick();
@@ -288,6 +372,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     ticks: () => simTicks,
     titleFrame: () => titleFrame,
     room: () => room.current,
+    levelNumber: () => (levelOpen() ? (gs.level() ?? 0) : 0),
+    levelTicks: () => levelTicks,
     glitch: () => glitchFrame,
     sceneReady(key) {
       readyScene = key;
@@ -395,8 +481,18 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     if (panel) ui.show(panel);
     else ui.hide();
     prevMask = 0;
-    director.play(musicFor(screen, gs.level()));
-    if (screen === 'level') room.reset();
+    director.play(
+      screen === 'level' && gs.level() === 1 && gs.save().checkpoint === LEVEL1.flagCheckpointId
+        ? null
+        : musicFor(screen, gs.level()),
+    );
+    if (screen === 'level') {
+      room.reset();
+      levelTicks = 0;
+      hints.start(levelHints(gs.level(), gs.save().checkpoint));
+      bubbles.hide();
+      hintBubbles.hide();
+    }
     glitchDirector.setContext(
       screen === 'level' ? Math.max(gs.level() ?? 1, 1) : screen === 'post' ? 'post' : 'menu',
     );
@@ -535,29 +631,32 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       syncKeys();
     },
     consoleMessages,
-    askName: () => {
-      nameWindow.open((picked) => {
-        const name = picked ?? i18n.t('ui.name.default');
-        gs.setName(name);
-        syncKeys();
-        eventLog.push('name');
-        dialogue.open([picked === null ? 'l01.twist.10_skip' : 'l01.twist.10']);
+    askName: (followUp = []) => {
+      promptName((picked) => {
+        dialogue.open([picked === null ? 'l01.twist.10_skip' : 'l01.twist.10', ...followUp]);
       });
-      syncKeys();
     },
     events: () => [...eventLog],
   };
 }
 
 /** The room is recreated every time a level starts. */
-function createTestRoomHolder(): { current: Room; reset(): void } {
+function createRoomHolder(make: () => Room): { current: Room; reset(): void } {
   const holder = {
-    current: createTestRoom(),
+    current: make(),
     reset() {
-      holder.current = createTestRoom();
+      holder.current = make();
     },
   };
   return holder;
+}
+
+/** Hint step of a level (GDD 7.3, 8.1); none once the flag sequence has started. */
+function levelHints(level: number | null, checkpoint: string | null): HintStep | null {
+  if (level === 1 && checkpoint !== LEVEL1.flagCheckpointId) {
+    return { id: 'flag', keys: ['l01.hint.s1', 'l01.hint.s2', 'l01.hint.s3'] };
+  }
+  return null;
 }
 
 /** Music of each screen (GDD 5.4): T1 quiet on the title, one theme per group of levels, silence afterwards. */

@@ -12,6 +12,8 @@ export interface Bubbles {
     anchor?: () => { x: number; y: number } | null,
     /** Optional label written before the text (hints: `ui.hint.label`). */
     label?: TextKey,
+    /** Fixed lifetime in ticks instead of the length-based default. */
+    ticks?: number,
   ): void;
   /** One fixed tick: lifetime and position. */
   tick(): void;
@@ -64,12 +66,12 @@ export function createBubbles(deps: {
   const offLang = i18n.onLangChange(draw);
 
   return {
-    show(k, params = {}, a, l) {
+    show(k, params = {}, a, l, lifetime) {
       key = k;
       extra = params;
       anchor = a;
       label = l ?? null;
-      left = Math.round(BUBBLE.baseTicks + BUBBLE.perCharTicks * full(k).length);
+      left = lifetime ?? Math.round(BUBBLE.baseTicks + BUBBLE.perCharTicks * full(k).length);
       draw();
       place();
     },

@@ -44,6 +44,12 @@ export interface GameState {
   noteFound(id: string): boolean;
   /** Stores the player's name (GDD 8.1) and saves. */
   setName(name: string): void;
+  /** Saves a checkpoint of the current level with its level state (GDD 7.1). */
+  saveCheckpoint(id: string, levelState: Record<string, unknown>): void;
+  /** Counts a death (GDD 8.0). */
+  addDeath(): void;
+  /** Moves on to the next level without a loading screen (GDD 8.1): fresh checkpoint and level state. */
+  advanceLevel(next: number): void;
   /** Starts from scratch keeping language, warning acknowledgement and settings (GDD 6.3). */
   newGame(seed: number, now: number): void;
   continueGame(): void;
@@ -131,6 +137,24 @@ export function createGameState(o: GameStateOptions): GameState {
     setName(name) {
       save = { ...save, name };
       persist();
+    },
+    saveCheckpoint(id, levelState) {
+      save = { ...save, checkpoint: id, levelState };
+      persist();
+    },
+    addDeath() {
+      save = { ...save, stats: { ...save.stats, deaths: save.stats.deaths + 1 } };
+      persist();
+    },
+    advanceLevel(next) {
+      save = {
+        ...save,
+        level: Math.min(Math.max(next, 1), 10) as LevelId,
+        checkpoint: null,
+        levelState: { entered: true },
+      };
+      persist();
+      go('level', next);
     },
     updateSettings(patch) {
       save = { ...save, settings: { ...save.settings, ...patch } };

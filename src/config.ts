@@ -253,3 +253,43 @@ export const GLITCH = {
   /** Intensity ramp of level 1 after the flag. */
   level1Intensity: 0.15,
 } as const;
+
+/** GDD 3.4 / 8.1: level 1 numbers (ticks unless noted). */
+export const LEVEL1 = {
+  blobbo: {
+    w: 12,
+    h: 10,
+    speed: 30,
+    /** Pip's bounce after a stomp (px/s). */
+    stompBounce: -260,
+    squashTicks: 30,
+    /** Horizontal push of the S3 aid (side contact = bounce back), px/s. */
+    aidPush: 90,
+    aidBounce: -200,
+    /** Pip's feet must be at most this far below the top of the Blobbo to count as a stomp (px). */
+    stompTolerance: 6,
+  },
+  coin: { size: 8 },
+  /** Respawn delay after dying (0.5 s). */
+  deathTicks: 30,
+  /** Flag pole hitbox (4 x 96 px) and the cell it is drawn from. */
+  pole: { w: 4, h: 96 },
+  slideTicks: 36,
+  /** `l01.clear`: still for 1 s, then one letter every 80 ms. */
+  clearHoldTicks: 60,
+  letterFallTicks: 5,
+  clearMaxLetters: 19,
+  silenceTicks: 120,
+  /** Pip walks one tile to the right by himself. */
+  walkPx: 16,
+  /** Banner `lvl.banner` (1.5 s) and the start bubble (shown after it for 3 s). */
+  bannerTicks: 90,
+  startBubbleTicks: 180,
+  /** Camera dead zone (px) and the line of Pip that makes the glitch start. */
+  cameraDeadZone: 48,
+  /** Dialogue line on which Pip looks at the player and the only glitch fires (GDD 8.1). */
+  lookLine: 'l01.twist.05',
+  /** Checkpoint ids saved in the slot. */
+  checkpointId: 'c1',
+  flagCheckpointId: 'flag',
+} as const;
