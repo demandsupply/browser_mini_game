@@ -33,5 +33,9 @@ export function createTestRoom(): Room {
     setAid: () => undefined,
     page: () => null,
     linkClicked: () => [],
+    where: () => 'canvas',
+    titleView: () => null,
+    keypadSubmit: () => [],
+    entity: () => null,
   };
 }

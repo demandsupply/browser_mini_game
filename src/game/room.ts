@@ -17,7 +17,12 @@ export type LevelEvent =
   | { readonly t: 'dialogue'; readonly keys: readonly TextKey[] }
   | { readonly t: 'name-prompt' }
   | { readonly t: 'glitch'; readonly trigger: 'turn' }
-  | { readonly t: 'bubble'; readonly key: TextKey; readonly ticks: number }
+  /** A bubble with a fixed lifetime; in the top of the stage, or above Pip with `at: 'pip'`. */
+  | { readonly t: 'bubble'; readonly key: TextKey; readonly ticks: number; readonly at?: 'pip' }
+  /** Result of a code typed in the keypad (level 3). */
+  | { readonly t: 'keypad'; readonly result: 'wrong' | 'right' }
+  /** Opens a note of Marco (it is recorded as found). */
+  | { readonly t: 'note'; readonly id: 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' }
   | { readonly t: 'complete' }
   /** Saves progress: `checkpoint` may be `null` (level start) and `levelState` is level specific. */
   | {
@@ -28,7 +33,7 @@ export type LevelEvent =
   /** A bubble above Pip (in the canvas or on the page) with the standard lifetime. */
   | { readonly t: 'say'; readonly key: TextKey }
   /** Starts a hint step of the level (`null` stops the hints). */
-  | { readonly t: 'hint-step'; readonly id: 'crack' | 'climb' | 'click' | null };
+  | { readonly t: 'hint-step'; readonly id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit' | null };
 
 export interface Blobbo {
   readonly x: number;
@@ -58,10 +63,44 @@ export interface LevelView {
   readonly pipInCanvas: boolean;
   /** HUD tremor offset in px (0 when none). */
   readonly hudJitter: number;
+  /** False while the coin counter is hidden (level 3 after the coins line). */
+  readonly hudVisible: boolean;
+  /** Extra drawing data of level 3, `null` elsewhere. */
+  readonly level3: Level3View | null;
+}
+
+/** What the scene draws for level 3 (GDD 8.3). */
+export interface Level3View {
+  readonly light: { readonly x: number; readonly halfWidth: number; readonly on: boolean };
+  /** King Bolt on the balcony (feet position, opacity, speaking pose); `null` when absent. */
+  readonly king: {
+    readonly x: number;
+    readonly y: number;
+    readonly alpha: number;
+    readonly talking: boolean;
+  } | null;
+  /** 0 = gate closed, 1 = fully raised. */
+  readonly gateLift: number;
+  /** The "up" prompt shown on the tube. */
+  readonly tubePrompt: boolean;
+}
+
+/** What the application shows in the tab while Pip is in the title (level 3). */
+export interface TitleView {
+  /** The title scrolls the message. */
+  readonly scroll: boolean;
+  /** The code of the gate (4 digits). */
+  readonly code: string;
+  /** The keypad is open. */
+  readonly keypad: boolean;
+  /** The S3 aid: the title is copied in the page. */
+  readonly mirror: boolean;
+  /** The favicon is Pip's face. */
+  readonly face: boolean;
 }
 
 /** Where Pip is: in the canvas, on the HTML page, or nowhere (level 2 transitions). */
-export type PipPlace = 'canvas' | 'page' | 'none';
+export type PipPlace = 'canvas' | 'page' | 'title' | 'none';
 
 /** What the DOM site shows (level 2); coordinates in stage px. */
 export interface PageView {
@@ -97,4 +136,12 @@ export interface Room {
   page(): PageView | null;
   /** The player clicked the goal link of the site. */
   linkClicked(): LevelEvent[];
+  /** Where Pip is (`canvas` outside levels 2 and 3). */
+  where(): PipPlace;
+  /** Tab title, favicon and keypad state (level 3); `null` elsewhere. */
+  titleView(): TitleView | null;
+  /** A code typed in the keypad. */
+  keypadSubmit(digits: string): LevelEvent[];
+  /** State of a named entity for the test API, or `null`. */
+  entity(name: string): Record<string, unknown> | null;
 }

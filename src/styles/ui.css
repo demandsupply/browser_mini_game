@@ -499,3 +499,84 @@ input:focus-visible {
 .page-pip[hidden] {
   display: none;
 }
+
+/* Keypad and title mirror of level 3 (GDD 8.3) */
+.keypad {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 8px 12px 12px;
+  background: #c0c0c0;
+  border-top: 3px solid #fff;
+  border-left: 3px solid #fff;
+  border-bottom: 3px solid #808080;
+  border-right: 3px solid #808080;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: VT323, monospace;
+  color: #000;
+}
+.keypad[hidden],
+.title-mirror[hidden] {
+  display: none;
+}
+.keypad-title {
+  background: #000080;
+  color: #fff;
+  font-size: 22px;
+  padding: 2px 8px;
+}
+.keypad-display {
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  background: #001a00;
+  color: #5cff5c;
+  font-size: 36px;
+  letter-spacing: 6px;
+  text-align: right;
+  border-top: 3px solid #808080;
+  border-left: 3px solid #808080;
+  border-bottom: 3px solid #fff;
+  border-right: 3px solid #fff;
+}
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  flex: 1;
+}
+.keypad-key {
+  font: inherit;
+  font-size: 30px;
+  background: #c0c0c0;
+  border-top: 3px solid #fff;
+  border-left: 3px solid #fff;
+  border-bottom: 3px solid #808080;
+  border-right: 3px solid #808080;
+  cursor: pointer;
+}
+.keypad-key:active {
+  border-top-color: #808080;
+  border-left-color: #808080;
+  border-bottom-color: #fff;
+  border-right-color: #fff;
+}
+.keypad-wide {
+  font-size: 22px;
+}
+.title-mirror {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  background: #c0c0c0;
+  color: #000080;
+  font-family: VT323, monospace;
+  font-size: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  border-top: 3px solid #808080;
+  border-left: 3px solid #808080;
+  border-bottom: 3px solid #fff;
+  border-right: 3px solid #fff;
+}

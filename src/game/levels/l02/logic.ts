@@ -270,6 +270,8 @@ export function createLevel2(opts: Level2Options): Level2 {
         dead: false,
         pipInCanvas: where() === 'canvas',
         hudJitter: ticks % LEVEL2.hudJitter.period < LEVEL2.hudJitter.ticks ? LEVEL2.hudJitter.px : 0,
+        hudVisible: true,
+        level3: null,
       };
     },
     page(): PageView {
@@ -325,6 +327,10 @@ export function createLevel2(opts: Level2Options): Level2 {
       }
       return [];
     },
+    where,
+    titleView: () => null,
+    keypadSubmit: () => [],
+    entity: () => null,
     snapshot,
     phase: () => phase,
   };

@@ -337,3 +337,49 @@ export const LEVEL2 = {
   /** Gap used to decide that Pip stands on an element (px). */
   supportEps: 0.01,
 } as const;
+
+/** GDD 8.3: level 3 numbers (ticks unless noted; positions in logical px). */
+export const LEVEL3 = {
+  /** Lamp on the ceiling. */
+  lamp: { x: 248, y: 24 },
+  /** The searchlight: centre of the cone on the floor `center + amp * sin(2 pi t / periodSec)`. */
+  light: {
+    center: 232,
+    amp: 160,
+    periodSec: 6,
+    half: 20,
+    aidHalf: 14,
+    margin: 5,
+    /** Speed of the light with the S3 aid (50%). */
+    aidSpeed: 0.5,
+    floorY: 240,
+    color: 0xfff3b0,
+    alpha: 0.35,
+  },
+  bannerTicks: 90,
+  deathTicks: 30,
+  kingLeaveTicks: 60,
+  /** px per tick while King Bolt walks away. */
+  kingSpeed: 0.5,
+  climbTicks: 60,
+  descendTicks: 60,
+  /** The keypad stays open this long after the right code. */
+  keypadHoldTicks: 30,
+  gateTicks: 36,
+  /** `ui.keypad.wrong` stays on the display this long. */
+  wrongTicks: 60,
+  /** Y of Pip's hitbox above the canvas while he is in the tab title. */
+  aboveY: -16,
+  titleWidth: 28,
+  titleStepTicks: 15,
+  titleStepMs: 250,
+  /** Open and closed eyes of the favicon alternate every 3 s. */
+  faviconBlinkTicks: 180,
+  /** Fallback (GDD 8.3): the mirror of the title is always visible. */
+  mirrorAlways: false as boolean,
+  codeLength: 4,
+  brick: { color: 0xc9a27e, alpha: 0.18 },
+  /** Keypad box and title mirror in stage px. */
+  keypadBox: { x: 352, y: 140, w: 320, h: 340 },
+  mirrorBox: { x: 352, y: 488, w: 320, h: 40 },
+} as const;

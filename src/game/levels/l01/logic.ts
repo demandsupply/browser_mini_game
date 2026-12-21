@@ -295,6 +295,8 @@ export function createLevel1(opts: Level1Options): Room {
         dead: dead > 0,
         pipInCanvas: true,
         hudJitter: 0,
+        hudVisible: true,
+        level3: null,
       };
     },
     dialogueLine(key) {
@@ -325,5 +327,9 @@ export function createLevel1(opts: Level1Options): Room {
     },
     page: () => null,
     linkClicked: () => [],
+    where: () => 'canvas',
+    titleView: () => null,
+    keypadSubmit: () => [],
+    entity: () => null,
   };
 }

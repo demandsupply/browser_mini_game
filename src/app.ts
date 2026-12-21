@@ -1,6 +1,16 @@
 /** Composition root: services, save, game state, stage, DOM panels and Phaser, wired together. */
 import Phaser from 'phaser';
-import { LEVEL1, LEVEL2, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, SESSION, STAGE } from './config';
+import {
+  BUBBLE,
+  LEVEL1,
+  LEVEL2,
+  LEVEL3,
+  LOGICAL_HEIGHT,
+  LOGICAL_WIDTH,
+  PHYSICS,
+  SESSION,
+  STAGE,
+} from './config';
 import { makeInput } from './core/input';
 import { createRng } from './core/rng';
 import { createSaveStore } from './core/save/store';
@@ -27,13 +37,17 @@ import { createGameState, type GameState, type Screen } from './game/game-state'
 import { createLevel1 } from './game/levels/l01/logic';
 import { L02_HINTS } from './game/levels/l02/data';
 import { createLevel2 } from './game/levels/l02/logic';
+import { L03_HINTS } from './game/levels/l03/data';
+import { createLevel3 } from './game/levels/l03/logic';
+import { createTitleScroller, formatCode, titleWindow } from './game/levels/l03/title-scroll';
+import { createKeypad } from './dom/ui/keypad';
 import { mountSite } from './dom/site';
 import { mountPagePip } from './dom/page-pip';
 import type { LevelEvent, Room } from './game/room';
 import { createTestRoom } from './game/test-room';
 import { createTitleSchedule, type TitleFrame } from './game/title-schedule';
 import { i18n, type Lang } from './i18n/i18n';
-import { faviconCanvas } from './render/favicon';
+import { faviconCanvas, type FaviconKind } from './render/favicon';
 import { BootScene } from './scenes/BootScene';
 import {
   createGlitchDirector,
@@ -169,6 +183,12 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     },
     { manual: test?.manual ?? false },
   );
+  /** Lifetime of a bubble (GDD 6.2): 4 s + 60 ms per character in the current language. */
+  const bubbleTicks = (key: TextKey): number =>
+    Math.round(
+      BUBBLE.baseTicks +
+        BUBBLE.perCharTicks * i18n.t(key, { name: gs.save().name ?? i18n.t('ui.name.default') }).length,
+    );
   const schedule = createTitleSchedule(createRng(gs.save().seed).fork('title'));
   const room = createRoomHolder(() => {
     const save = gs.save();
@@ -181,6 +201,14 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       });
     }
     if (gs.level() === 2) return createLevel2({ checkpoint: save.checkpoint, levelState: save.levelState });
+    if (gs.level() === 3) {
+      return createLevel3({
+        checkpoint: save.checkpoint,
+        levelState: save.levelState,
+        rng: createRng(save.seed).fork('l03'),
+        bubbleTicks,
+      });
+    }
     return createTestRoom();
   });
   const glitchDirector = createGlitchDirector({
@@ -226,8 +254,26 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     );
   };
   // The panel layer is emptied by the panel stack, so dialogues, bubbles and the name window have their own.
+  const keypadLayer = el('div', { class: 'stage-ui', testid: 'keypad-layer' });
   const dialogueLayer = el('div', { class: 'stage-ui', testid: 'dialogue-layer' });
-  stage.root.append(dialogueLayer);
+  stage.root.append(keypadLayer, dialogueLayer);
+  const keypad = createKeypad({
+    i18n,
+    layer: keypadLayer,
+    sfx: (key) => {
+      director.sfx(key);
+    },
+    blocked: () =>
+      ui.isOpen() ||
+      nameWindow.isOpen() ||
+      leader.isPaused() ||
+      stage.isTooSmall() ||
+      dialogue.isOpen() ||
+      notes.isOpen(),
+    onSubmit: (digits) => {
+      handleLevelEvents(room.current.keypadSubmit(digits));
+    },
+  });
   const dialogue = createDialogueUi({
     i18n,
     layer: dialogueLayer,
@@ -262,7 +308,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     },
     instant: test?.fast ?? false,
     onClose: (id) => {
-      prevMask = 0;
+      // A key still held (E closes the note) must not count as a new press.
+      prevMask = keys.mask() | simMask;
       eventLog.push(`note-close:${id}`);
       syncKeys();
     },
@@ -285,7 +332,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   };
   /** Hints go to the top of the stage while Pip is outside the canvas (GDD 7.3). */
   const hintAnchor = (): { x: number; y: number } | null =>
-    room.current.page()?.where === 'canvas' || room.current.page() === null ? pipAnchor() : null;
+    room.current.where() === 'canvas' ? pipAnchor() : null;
   const sayHint = (key: TextKey): void => {
     bubbles.hide();
     hintBubbles.show(key, {}, hintAnchor, 'ui.hint.label');
@@ -297,6 +344,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       hintBubbles.show('ui.hint.none', {}, hintAnchor);
     } else sayHint(last);
   };
+
+  /** Opens a note of Marco and records it as found (GDD 9.1). */
+  function openNote(id: NoteId): void {
+    if (gs.noteFound(id)) eventLog.push(`note:${id}`);
+    notes.open(id);
+    syncKeys();
+  }
 
   /** Click on the goal link of the site (GDD 8.2): ignored while a panel, a dialogue or a window is open. */
   function linkClicked(): void {
@@ -356,7 +410,14 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           glitchDirector.trigger(e.trigger);
           break;
         case 'bubble':
-          bubbles.show(e.key, {}, undefined, undefined, e.ticks);
+          bubbles.show(e.key, {}, e.at === 'pip' ? pipAnchor : undefined, undefined, e.ticks);
+          break;
+        case 'keypad':
+          keypad.showResult(e.result);
+          eventLog.push(`keypad:${e.result}`);
+          break;
+        case 'note':
+          openNote(e.id);
           break;
         case 'save':
           gs.saveCheckpoint(e.checkpoint, { ...e.levelState });
@@ -367,7 +428,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           eventLog.push(`bubble:${e.key}`);
           break;
         case 'hint-step':
-          hints.start(e.id === null ? null : L02_HINTS[e.id]);
+          hints.start(e.id === null ? null : hintStep(e.id));
           if (e.id === null) hintBubbles.hide();
           break;
         case 'complete':
@@ -416,9 +477,78 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     pagePip.render(p, p ? pipFrameKey(p, simTicks) : '');
   }
 
+  // Title of the tab (level 3, GDD 8.3): a window of 28 characters that scrolls one step at a time.
+  const scroller = createTitleScroller();
+  let titleOn = false;
+  let lastWindow: string | null = null;
+  let mirrorForced = false;
+  let faviconKind: FaviconKind | null = null;
+  /** The browser trims and collapses the white space of the title. */
+  const normTitle = (text: string): string => text.trim().replace(/\s+/g, ' ');
+  const titleActive = (): boolean => levelOpen() && room.current.titleView()?.scroll === true;
+  const syncMirror = (): void => {
+    const view = levelOpen() ? room.current.titleView() : null;
+    const show = titleOn && lastWindow !== null && (view?.mirror === true || mirrorForced);
+    keypad.setMirror(show ? lastWindow : null);
+  };
+  /** Writes the window of the current step in the title (and in the mirror). */
+  function emitTitleStep(): void {
+    const view = room.current.titleView();
+    if (!view) return;
+    const full = i18n.t('titolo.l03.scroll', { ...textParams(), code: formatCode(view.code) });
+    const win = normTitle(titleWindow(full, scroller.step()));
+    lastWindow = win;
+    services.title.set(win);
+    // Fallback (GDD 8.3): if the browser does not keep the title, the mirror becomes visible.
+    if (normTitle(services.title.get()) !== win) mirrorForced = true;
+    syncMirror();
+  }
+  /** Follows the logic: the scroll starts and stops, the keypad opens and closes. */
+  function syncTitleState(): void {
+    const active = titleActive();
+    if (active && !titleOn) {
+      titleOn = true;
+      scroller.reset();
+      emitTitleStep();
+    } else if (!active && titleOn) {
+      titleOn = false;
+      lastWindow = null;
+      chrome();
+    }
+    keypad.setOpen(levelOpen() && room.current.titleView()?.keypad === true);
+    syncMirror();
+    updateFavicon();
+  }
+  function updateFavicon(): void {
+    const lvl = gs.level() ?? 1;
+    const face = levelOpen() && (lvl >= 4 || room.current.titleView()?.face === true);
+    const kind: FaviconKind = !face
+      ? 'coin'
+      : Math.floor(simTicks / LEVEL3.faviconBlinkTicks) % 2 === 1
+        ? 'face-closed'
+        : 'face';
+    if (kind === faviconKind) return;
+    faviconKind = kind;
+    services.favicon.set(faviconCanvas(kind));
+  }
+  // Hidden tab: the browser throttles the timers, so the title keeps scrolling from the clock.
+  services.clock.every(LEVEL3.titleStepMs, () => {
+    if (!titleOn || !documentHidden) return;
+    scroller.advance();
+    emitTitleStep();
+  });
+
   function tick(): void {
+    // The title scrolls even with a panel open, but only while the tab is visible.
+    if (titleOn && !documentHidden && scroller.tick()) emitTitleStep();
+    mainTick();
+    syncTitleState();
+  }
+
+  function mainTick(): void {
     if (halted() && levelOpen()) return;
     simTicks++;
+    keypad.tick();
     presetFrameCrack();
     glitchFrame = glitchDirector.tick();
     applyFrameCrack();
@@ -474,8 +604,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           ? i18n.t('titolo.paused')
           : i18n.t('titolo.level', { n: Math.max(lvl ?? 1, 1) })
         : i18n.t('titolo.menu');
-    services.title.set(text);
-    services.favicon.set(faviconCanvas(gs.screen() === 'level' && (lvl ?? 1) >= 3 ? 'face' : 'coin'));
+    services.title.set(titleOn && lastWindow !== null ? lastWindow : text);
+    updateFavicon();
   };
 
   const panelFor = (screen: Screen): PanelId | null => {
@@ -588,6 +718,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       hintBubbles.hide();
       hints.start(null);
     }
+    syncTitleState();
     chrome();
   };
 
@@ -711,11 +842,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     },
     showLastHint,
     hints: () => ({ step: hints.stepId(), unlocked: hints.unlocked() }),
-    openNote: (id) => {
-      if (gs.noteFound(id)) eventLog.push(`note:${id}`);
-      notes.open(id);
-      syncKeys();
-    },
+    openNote,
     consoleMessages,
     askName: (followUp = []) => {
       promptName((picked) => {
@@ -743,7 +870,14 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
     return { id: 'flag', keys: ['l01.hint.s1', 'l01.hint.s2', 'l01.hint.s3'] };
   }
   if (level === 2) return L02_HINTS[checkpoint === 'page' ? 'climb' : 'crack'];
+  if (level === 3)
+    return L03_HINTS[checkpoint === 'title' ? 'title' : checkpoint === 'gate' ? 'exit' : 'sneak'];
   return null;
+}
+
+/** Hint step started by a level event. */
+function hintStep(id: 'crack' | 'climb' | 'click' | 'sneak' | 'title' | 'exit'): HintStep {
+  return id === 'sneak' || id === 'title' || id === 'exit' ? L03_HINTS[id] : L02_HINTS[id];
 }
 
 /** Music of each screen (GDD 5.4): T1 quiet on the title, one theme per group of levels, silence afterwards. */

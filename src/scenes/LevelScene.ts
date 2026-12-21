@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { LEVEL1, LEVEL_SKY, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
+import { LEVEL1, LEVEL3, LEVEL_SKY, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
 import type { PipState } from '../game/entities/pip';
 import type { TextKey } from '../i18n/keys';
 import type { LevelView } from '../game/room';
 import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
 import { FONT_TITLE } from '../render/fonts';
+import { TUBE_COL } from '../game/levels/l03/data';
 import type { SceneBridge } from './bridge';
 
 export const LEVEL_SCENE_KEY = 'Level';
@@ -28,6 +29,11 @@ export function pipFrameKey(
 const SKY = LEVEL_SKY[1] ?? 0x6ec6ff;
 const HUD_POSITION = { x: 6, y: 6 } as const;
 const FALL_GRAVITY = 0.35;
+const LEVEL3_NOOK_ALPHA = 0.35;
+/** The gate rises its own height (4 tiles). */
+const GATE_LIFT_PX = 4 * TILE;
+const TUBE_ROW = 14;
+const TUBE_X = TUBE_COL * TILE + TILE / 2;
 
 interface Built {
   /** Identity of what is built: the level map, or `null` for the test room. */
@@ -38,6 +44,11 @@ interface Built {
   blobbi: Phaser.GameObjects.Image[];
   checkpoints: Phaser.GameObjects.Image[];
   flag: Phaser.GameObjects.Image | null;
+  /** Level 3: gate cells with their rest y, the cone of the light, the tube prompt and King Bolt. */
+  gate: { img: Phaser.GameObjects.Image; y: number }[];
+  cone: Phaser.GameObjects.Graphics | null;
+  prompt: Phaser.GameObjects.Graphics | null;
+  king: Phaser.GameObjects.Image | null;
 }
 
 /** Hosts the current level's logic and draws it. Until the real levels exist it draws the test room. */
@@ -101,6 +112,10 @@ export class LevelScene extends Phaser.Scene {
       blobbi: [],
       checkpoints: [],
       flag: null,
+      gate: [],
+      cone: null,
+      prompt: null,
+      king: null,
     };
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
       b.objects.push(o);
@@ -124,6 +139,8 @@ export class LevelScene extends Phaser.Scene {
           .setAlpha(0.95),
       );
     }
+    const level3 = view.level3 !== null;
+    if (level3) this.buildLevel3(b, map, add);
     for (let row = 0; row < map.rows; row++) {
       for (let col = 0; col < map.cols; col++) {
         const ch = map.at(col, row);
@@ -133,7 +150,32 @@ export class LevelScene extends Phaser.Scene {
           add(this.add.image(x, y, key).setOrigin(0, 0).setDepth(0));
         if (ch === '#') tile(map.at(col, row - 1) === '#' ? 'tile_ground_fill' : 'tile_ground_top');
         else if (ch === '=') tile('tile_brick');
-        else if (ch === '?') b.blocks.set(`${String(col)},${String(row)}`, tile('tile_coinblock'));
+        else if (level3 && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
+        else if (level3 && ch === 'A') {
+          add(this.add.rectangle(x, y, TILE, TILE, 0x000000, LEVEL3_NOOK_ALPHA).setOrigin(0, 0).setDepth(1));
+        } else if (level3 && ch === 'K') {
+          add(
+            this.add
+              .image(x + 2, y, 'obj_keypad')
+              .setOrigin(0, 0)
+              .setDepth(1),
+          );
+        } else if (level3 && ch === 'G') b.gate.push({ img: tile('obj_gate').setDepth(1), y });
+        else if (level3 && ch === 'D') {
+          add(
+            this.add
+              .image(x, y + TILE - 32, 'obj_door')
+              .setOrigin(0, 0)
+              .setDepth(1),
+          );
+        } else if (level3 && ch === 'N') {
+          add(
+            this.add
+              .image(x + 3, y + 4, 'obj_note')
+              .setOrigin(0, 0)
+              .setDepth(1),
+          );
+        } else if (ch === '?') b.blocks.set(`${String(col)},${String(row)}`, tile('tile_coinblock'));
         else if (ch === '-') tile('tile_platform');
         else if (ch === 'o') {
           b.coins.set(
@@ -152,6 +194,69 @@ export class LevelScene extends Phaser.Scene {
       }
     }
     return b;
+  }
+
+  /** Level 3: tinted bricks behind the room, the lamp, the cone and the tube prompt. */
+  private buildLevel3(
+    b: Built,
+    map: LevelView['map'],
+    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
+  ): void {
+    const bricks = add(this.add.graphics().setDepth(-5));
+    bricks.fillStyle(LEVEL3.brick.color, LEVEL3.brick.alpha);
+    for (let row = 0; row < map.rows; row++) {
+      for (let col = 0; col < map.cols; col++) {
+        if ((col + row) % 2 === 0) bricks.fillRect(col * TILE, row * TILE, TILE, TILE);
+      }
+    }
+    const lamp = add(this.add.graphics().setDepth(1));
+    lamp.fillStyle(0x3b3b3b, 1).fillRect(LEVEL3.lamp.x - 8, 0, 16, LEVEL3.lamp.y - 6);
+    lamp.fillStyle(0xfff3b0, 1).fillRect(LEVEL3.lamp.x - 6, LEVEL3.lamp.y - 6, 12, 6);
+    b.cone = add(this.add.graphics().setDepth(2));
+    b.prompt = add(this.add.graphics().setDepth(6));
+    b.king = add(this.add.image(0, 0, 'bullone_idle_0').setOrigin(0, 1).setDepth(1).setVisible(false));
+  }
+
+  private drawLevel3(view: LevelView, built: Built, ticks: number): void {
+    const l3 = view.level3;
+    if (!l3) return;
+    const L = LEVEL3.light;
+    const cone = built.cone;
+    if (cone) {
+      cone.clear();
+      if (l3.light.on) {
+        cone.fillStyle(L.color, L.alpha);
+        cone.fillTriangle(
+          LEVEL3.lamp.x,
+          LEVEL3.lamp.y,
+          l3.light.x - l3.light.halfWidth,
+          L.floorY,
+          l3.light.x + l3.light.halfWidth,
+          L.floorY,
+        );
+      }
+    }
+    for (const g of built.gate) g.img.setY(g.y - l3.gateLift * GATE_LIFT_PX);
+    const prompt = built.prompt;
+    if (prompt) {
+      prompt.clear();
+      if (l3.tubePrompt) {
+        const cx = TUBE_X;
+        const bob = Math.floor(ticks / 15) % 2 === 0 ? 0 : 2;
+        prompt.fillStyle(0xffffff, 1);
+        prompt.fillTriangle(cx, 188 + bob, cx - 7, 198 + bob, cx + 7, 198 + bob);
+        prompt.fillRect(cx - 3, 198 + bob, 6, 6);
+      }
+    }
+    const king = built.king;
+    if (king) {
+      king.setVisible(l3.king !== null);
+      if (l3.king) {
+        const frame = l3.king.talking ? Math.floor(ticks / 10) % 2 : Math.floor(ticks / 40) % 2;
+        king.setTexture(`bullone_${l3.king.talking ? 'talk' : 'idle'}_${String(frame)}`);
+        king.setPosition(l3.king.x, l3.king.y).setAlpha(l3.king.alpha);
+      }
+    }
   }
 
   private clearBuilt(): void {
@@ -190,6 +295,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private drawView(view: LevelView, built: Built, ticks: number): void {
+    this.drawLevel3(view, built, ticks);
     for (const [id, img] of built.blocks) {
       img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
     }
@@ -219,7 +325,7 @@ export class LevelScene extends Phaser.Scene {
   private drawTexts(view: LevelView | null): void {
     const i18n = this.bridge.i18n;
     const level = this.bridge.levelNumber();
-    this.hud?.setVisible(view !== null);
+    this.hud?.setVisible(view?.hudVisible === true);
     if (view) {
       this.hud?.setText(i18n.t('ui.hud.coins', { n: String(view.coins).padStart(2, '0') }));
       const jitter = this.bridge.reduceGlitch() ? 0 : view.hudJitter;

@@ -5,6 +5,7 @@ export interface TestState {
   level: number | null;
   lang: 'it' | 'en';
   tick: number;
+  levelState: Record<string, unknown>;
   settings: { reduceGlitch: boolean; music: number; sfx: number; muted: boolean; fastHints: boolean };
 }
 
