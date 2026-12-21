@@ -4,6 +4,8 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH, SESSION, STAGE } from './config';
 import { makeInput } from './core/input';
 import { createRng } from './core/rng';
 import { createSaveStore } from './core/save/store';
+import { createLeader } from './core/tabs/leader';
+import { mountOverlays } from './dom/ui/overlays';
 import { createStepper } from './core/stepper';
 import { createKeyReader } from './dom/keys';
 import { createUi, type PanelId, type Ui } from './dom/ui/ui';
@@ -44,6 +46,8 @@ export interface App {
   setSimulatedMask(mask: number): void;
   simulatedMask(): number;
   paused(): boolean;
+  /** State of the tab election (GDD 7.4). */
+  tabState(): string;
 }
 
 const sceneFor = (screen: Screen): string => (screen === 'level' ? LEVEL_SCENE_KEY : TITLE_SCENE_KEY);
@@ -55,6 +59,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
 
   services.session.set(SESSION.key, '1');
   const store = createSaveStore(services.local);
+  const query = services.nav.params();
+  if (query.has('reset')) {
+    // Hidden reset (GDD 10.4): wipe the save and carry on as a first launch.
+    store.reset();
+    query.delete('reset');
+    services.nav.replaceParams(query);
+  }
   const now = services.clock.now();
   const seed = (test?.seed ?? now) >>> 0;
   const loaded = store.load(seed, now);
@@ -93,7 +104,10 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
   let documentHidden = services.visibility.isHidden();
 
   const levelOpen = (): boolean => gs.screen() === 'level';
-  const paused = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden;
+  const leader = createLeader({ bus: services.bus, clock: services.clock, lifecycle: services.lifecycle });
+  const overlays = mountOverlays({ i18n, services, leader });
+  overlays.setFramed(gs.screen() === 'iframe');
+  const paused = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden || leader.isPaused();
 
   function tick(): void {
     if (paused() && levelOpen()) return;
@@ -189,7 +203,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
       },
     },
     onChange: () => {
-      keys.setEnabled(!ui.isOpen());
+      keys.setEnabled(!ui.isOpen() && !leader.isPaused());
       chrome();
     },
     onEscape: (current) => {
@@ -204,6 +218,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
   });
 
   const syncScreen = (): void => {
+    if (!store.available) overlays.warnStorage();
     const screen = gs.screen();
     const panel = panelFor(screen);
     if (panel) ui.show(panel);
@@ -243,6 +258,10 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
     }
   });
   syncScreen();
+  leader.onChange(() => {
+    keys.setEnabled(!ui.isOpen() && !leader.isPaused());
+  });
+  leader.start();
 
   return {
     services,
@@ -260,6 +279,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
     },
     simulatedMask: () => simMask,
     paused,
+    tabState: () => leader.state(),
   };
 }
 

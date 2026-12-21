@@ -69,6 +69,10 @@ declare global {
 
 export function attach(app: App): void {
   const gs = app.gameState;
+  const log: string[] = [];
+  app.services.bus.subscribe((m) => {
+    log.push(`bus:${m.type}`);
+  });
   window.__STILL_HERE_TEST__ = {
     ready: () => app.ready(),
     state() {
@@ -85,6 +89,7 @@ export function attach(app: App): void {
         ghosts: save.ghosts.length,
         settings: save.settings,
         tick: app.ticks(),
+        tab: app.tabState(),
         audio: { state: 'none', theme: null, muted: save.settings.muted },
         perf: { tickMsP95: 0, activeObjects: 0 },
       };
@@ -112,6 +117,6 @@ export function attach(app: App): void {
       // No dialogues before F09.
     },
     hints: () => ({ step: '', unlocked: 0 }),
-    events: () => [],
+    events: () => [...log],
   };
 }

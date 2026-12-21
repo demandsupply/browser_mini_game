@@ -74,6 +74,17 @@ describe('save', () => {
     expect(store.loadMeta().completions).toBe(2);
   });
 
+  it('reset also removes the corrupt backup copy', () => {
+    const kv = createFakeStorage();
+    kv.set(SAVE.saveKey, '{not json');
+    const store = createSaveStore(kv);
+    expect(store.load(0, 0).status).toBe('corrupt');
+    expect(kv.get(SAVE.corruptKey)).toBe('{not json');
+    store.reset();
+    expect(kv.get(SAVE.corruptKey)).toBeNull();
+    expect(kv.get(SAVE.saveKey)).toBeNull();
+  });
+
   it('corrupt meta reads as zero', () => {
     const kv = createFakeStorage();
     kv.set(SAVE.metaKey, '{"completions":-1}');

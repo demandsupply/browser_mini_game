@@ -79,6 +79,7 @@ export function createSaveStore(kv: KeyValueStore): SaveStore {
     },
     reset() {
       remove(SAVE.saveKey);
+      remove(SAVE.corruptKey);
     },
     loadMeta() {
       const raw = read(SAVE.metaKey);

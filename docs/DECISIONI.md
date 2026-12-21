@@ -179,3 +179,10 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 - Decisione: (1) `claude -p` è lanciato con `--disallowedTools` (ScheduleWakeup, cron, domande, modalità piano), il prompt chiede di terminare subito dopo `ESITO` e lo script interrompe un giro inattivo da 15 minuti; (2) il container lancia `bash scripts/run-autonomo.sh` e gli script sono eseguibili in git; (3) la fase successiva è sempre la prima di `fasi.json` non completata né saltata: lo dice il prompt e `stato.mjs registra` la corregge da solo all'inizio di una fase. Le parti di F06B già scritte durante F07 (stage, scena, API di test) vengono verificate e completate in F06B.
 - Motivazione: affidabilità dell'esecuzione autonoma; nessuna fase deve restare fuori dal ciclo.
 - Conseguenze: `scripts/run-autonomo.sh`, `scripts/stato.mjs`, `scripts/avvia-container.sh`, `.autonomo/prompt-orchestratore.md`.
+
+## D-031 — F07B: overlay comuni, reset e registro eventi
+- Data: 2026-12-21 · Fase: F07B · Tipo: autonoma
+- Contesto: il GDD §7.4/7.5/10.4 non fissa i dettagli di DOM e test API.
+- Decisione: (1) `dom/ui/overlays.ts` monta `dup-overlay` (duplicata e spostata, pulsante `dup-here` sempre presente, anche per `ui.dup.moved`), `iframe-overlay` (testo `sys.iframe.01` e link `target="_blank"` all'indirizzo corrente) e `storage-warning` (banner mostrato una volta, si chiude con un clic). (2) Un `pointerdown` sull'overlay duplicato posta `looking` direttamente sul bus (nessun `Watch` finché non serve, F-livello 6). (3) `?reset` è gestito in `startApp` prima del caricamento e `SaveStore.reset()` cancella anche `still-here.save.corrupt`. (4) L'API di test espone `state().tab` (stato dell'elezione) ed `events()` registra i messaggi ricevuti dal bus come `bus:<tipo>`. (5) Il leader parte con `exclusive` attivo; il livello 6 lo disattiverà.
+- Motivazione: criteri di accettazione F07B, massima semplicità.
+- Conseguenze: `src/app.ts`, `src/dom/ui/overlays.ts`, `src/core/save/store.ts`, `src/testing/test-api.ts`, `e2e/tabs.spec.ts`, `e2e/overlays.spec.ts`.
