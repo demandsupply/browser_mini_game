@@ -7,6 +7,8 @@ export const Action = {
   Pause: 16,
   Hint: 32,
   Restart: 64,
+  /** Level 6 single-tab fallback: close the eyes (key C). */
+  Eyes: 128,
 } as const;
 export type ActionName = keyof typeof Action;
 

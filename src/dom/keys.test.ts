@@ -30,6 +30,7 @@ describe('keyboard map (GDD 1.3)', () => {
     ['ArrowDown', Action.Interact],
     ['KeyH', Action.Hint],
     ['KeyR', Action.Restart],
+    ['KeyC', Action.Eyes],
   ])('%s maps to its action, and releasing clears it', (code, action) => {
     reader = createKeyReader(window);
     const e = press('keydown', code);

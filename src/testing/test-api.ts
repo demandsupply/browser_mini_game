@@ -16,8 +16,7 @@ const ACTION_MASK: Readonly<Record<TestAction, number>> = {
   up: Action.Jump,
   down: Action.Interact,
   restart: Action.Restart,
-  // `eyes` is the "look" action of later levels; no mask bit yet.
-  eyes: 0,
+  eyes: Action.Eyes,
 };
 
 const maskOf = (actions: readonly TestAction[]): number => actions.reduce((m, a) => m | ACTION_MASK[a], 0);

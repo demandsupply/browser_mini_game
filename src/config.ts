@@ -461,4 +461,6 @@ export const LEVEL6 = {
   reachPx: 8,
   nearGateTiles: 2,
   deathTicks: 30,
+  /** Single-tab fallback (GDD 8.6): 64 columns; the screen fades in 0.3 s to 80% black while C is held. */
+  single: { cols: 64, fadeTicks: 18, darkAlpha: 0.8 },
 } as const;

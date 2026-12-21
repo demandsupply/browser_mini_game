@@ -69,6 +69,13 @@ interface Built {
     cp: Phaser.GameObjects.Image;
     black: Phaser.GameObjects.Rectangle;
   } | null;
+  /** Level 6: the gate tiles (rest y), the bridge tiles, the statues and the dark screen of the fallback. */
+  l6: {
+    gate: { img: Phaser.GameObjects.Image; y: number; top: boolean }[];
+    bridge: { img: Phaser.GameObjects.Image; col: number }[];
+    statues: Phaser.GameObjects.Graphics;
+    dark: Phaser.GameObjects.Rectangle;
+  } | null;
   l4: {
     g: Phaser.GameObjects.Graphics;
     tiles: Phaser.GameObjects.TileSprite[];
@@ -146,6 +153,7 @@ export class LevelScene extends Phaser.Scene {
       prompt: null,
       king: null,
       l5: null,
+      l6: null,
       l4: null,
     };
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
@@ -176,6 +184,7 @@ export class LevelScene extends Phaser.Scene {
     }
     const level3 = view.level3 !== null;
     if (view.level5 !== null) b.l5 = this.buildLevel5(add);
+    if (view.level6 !== null) b.l6 = this.buildLevel6(add);
     if (level3) this.buildLevel3(b, map, add);
     for (let row = 0; row < map.rows; row++) {
       for (let col = 0; col < map.cols; col++) {
@@ -185,6 +194,7 @@ export class LevelScene extends Phaser.Scene {
         const tile = (key: string): Phaser.GameObjects.Image =>
           add(this.add.image(x, y, key).setOrigin(0, 0).setDepth(0));
         if (b.l5 && this.buildLevel5Cell(b.l5, ch, col, row, add)) continue;
+        if (b.l6 && this.buildLevel6Cell(b.l6, ch, col, row, add)) continue;
         if (ch === '#') tile(map.at(col, row - 1) === '#' ? 'tile_ground_fill' : 'tile_ground_top');
         else if (ch === '=') tile('tile_brick');
         else if (level3 && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
@@ -305,6 +315,101 @@ export class LevelScene extends Phaser.Scene {
     l5.key.setPosition(v.key.x, v.key.y);
     l5.cp.setTexture(v.cp.active ? 'obj_checkpoint_on' : 'obj_checkpoint_off');
     l5.black.setVisible(v.blackout);
+  }
+
+  /** Level 6: the shy objects are placed by `drawLevel6`. */
+  private buildLevel6(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T): NonNullable<Built['l6']> {
+    return {
+      gate: [],
+      bridge: [],
+      statues: add(this.add.graphics().setDepth(1)),
+      dark: add(
+        this.add
+          .rectangle(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT, 0x000000, 1)
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setDepth(100)
+          .setVisible(false),
+      ),
+    };
+  }
+
+  /** Places the static objects of level 6; true when the character was handled. */
+  private buildLevel6Cell(
+    l6: NonNullable<Built['l6']>,
+    ch: string,
+    col: number,
+    row: number,
+    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
+  ): boolean {
+    const x = col * TILE;
+    const y = row * TILE;
+    const still = (key: string, dx = 0, dy = 0): void => {
+      add(
+        this.add
+          .image(x + dx, y + dy, key)
+          .setOrigin(0, 0)
+          .setDepth(1),
+      );
+    };
+    switch (ch) {
+      case 'G': {
+        const top = row === 11;
+        l6.gate.push({
+          img: add(
+            this.add
+              .image(x, y, top ? 'obj_gate_shy' : 'obj_gate')
+              .setOrigin(0, 0)
+              .setDepth(1),
+          ),
+          y,
+          top,
+        });
+        return true;
+      }
+      case 'b':
+        l6.bridge.push({
+          img: add(this.add.image(x, y, 'tile_platform_shy').setOrigin(0, 0).setDepth(0)),
+          col,
+        });
+        return true;
+      case 'S':
+        still('obj_sign');
+        return true;
+      case 'N':
+        still('obj_note', 3, 4);
+        return true;
+      case 'D':
+        still('obj_door', 0, TILE - 32);
+        return true;
+      case 'P':
+      case 'Z':
+      case '<':
+      case '>':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private drawLevel6(view: LevelView, built: Built): void {
+    const v = view.level6;
+    const l6 = built.l6;
+    if (!v || !l6) return;
+    for (const g of l6.gate) {
+      g.img.setY(g.y - v.gate.lift * TILE);
+      if (g.top) g.img.setTexture(v.gate.open ? 'obj_gate' : 'obj_gate_shy');
+    }
+    for (const b of l6.bridge) b.img.setVisible(b.col - v.bridgeCol0 < v.bridge.tiles);
+    const g = l6.statues;
+    g.clear();
+    for (const s of v.statues) {
+      const x = s.col * TILE + 2;
+      const y = 14 * TILE;
+      g.fillStyle(0x8d99ae, 1).fillRect(x, y, 12, 16);
+      g.fillStyle(0x2b2d42, 1).fillRect(x + (s.flip ? 6 : 2), y + 5, 4, 1);
+    }
+    l6.dark.setVisible(v.darkness > 0).setAlpha(v.darkness);
   }
 
   /** Level 3: tinted bricks behind the room, the lamp, the cone and the tube prompt. */
@@ -515,6 +620,7 @@ export class LevelScene extends Phaser.Scene {
     this.drawLevel3(view, built, ticks);
     this.drawLevel4(view, built, ticks);
     this.drawLevel5(view, built);
+    this.drawLevel6(view, built);
     for (const [id, img] of built.blocks) {
       img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
     }

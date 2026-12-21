@@ -1,16 +1,16 @@
 {
   "versione": 1,
   "fase": "F17",
-  "passo": "inizio",
+  "passo": "chiusura",
   "passo_rientro": null,
-  "ciclo_review": 0,
+  "ciclo_review": 1,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
-  "giri_fase": 7,
+  "giri_fase": 6,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: chiusura F16 (squash, tag fase-F16, push)",
+  "ultimo_esito": "orchestratore: verify:full verde (tutti i browser)",
   "fasi_completate": [
     "F01",
     "F02",
@@ -39,5 +39,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T19:17:20.992Z"
+  "aggiornato": "2026-12-21T22:55:55.891Z"
 }

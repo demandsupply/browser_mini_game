@@ -16,6 +16,7 @@ const KEY_MASKS: Readonly<Record<string, number>> = {
   ArrowDown: Action.Interact,
   KeyH: Action.Hint,
   KeyR: Action.Restart,
+  KeyC: Action.Eyes,
 };
 
 export interface KeyReader {

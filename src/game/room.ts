@@ -116,6 +116,13 @@ export interface Level6View {
   /** The single-tab fallback must be offered (two failed link clicks). */
   readonly singleOffered: boolean;
   readonly door: { readonly x: number };
+  /** Single-tab fallback: the 64-column level with the eyes key. */
+  readonly single: boolean;
+  /** Darkness of the screen (0 to the configured alpha) while the eyes are closed (single-tab fallback). */
+  readonly darkness: number;
+  /** Column of the gate and first column of the bridge in the map shown. */
+  readonly gateCol: number;
+  readonly bridgeCol0: number;
 }
 
 /** What the scene and the application draw for level 5 (GDD 8.5). */
@@ -234,6 +241,8 @@ export interface Room {
   setVirtualWidth(v: number): LevelEvent[];
   /** Level 5: a button of the fake system window. No-op elsewhere. */
   alertButton(b: 'ok' | 'reload'): LevelEvent[];
+  /** Level 6: accounts the real time of an unwatched tab that gets no animation frames (not in manual mode). */
+  poll?(): LevelEvent[];
   /** Room cleanup (timers and bus subscriptions); optional. */
   dispose?(): void;
   /** State of a named entity for the test API, or `null`. */

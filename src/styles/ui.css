@@ -682,3 +682,49 @@ input:focus-visible {
   outline: 1px dotted #000;
   outline-offset: -6px;
 }
+
+/* Level 6 (GDD 8.6): link to the other half, single-tab button, status text */
+.l6-link,
+.l6-single {
+  position: absolute;
+  top: 592px;
+  box-sizing: border-box;
+  height: 32px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f1de;
+  color: #1a1a1a;
+  border: 2px solid #1a1a1a;
+  font-family: VT323, monospace;
+  font-size: 20px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.l6-link {
+  left: 760px;
+  width: 240px;
+}
+.l6-single {
+  left: 510px;
+  width: 240px;
+}
+.l6-link[hidden],
+.l6-single[hidden],
+.l6-text[hidden] {
+  display: none;
+}
+.l6-text {
+  position: absolute;
+  left: 112px;
+  top: 304px;
+  width: 800px;
+  z-index: 24;
+  text-align: center;
+  font-family: VT323, monospace;
+  font-size: 26px;
+  color: #fff;
+  text-shadow: 2px 2px 0 #000;
+  pointer-events: none;
+}

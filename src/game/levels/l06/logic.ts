@@ -542,6 +542,10 @@ export function createLevel6(opts: Level6Options): Level6 {
         empty: role === 'B' && !pipHere && status === 'active',
         singleOffered: pair.singleOffered(),
         door: { x: DOOR_CELL.col * TILE + TILE / 2 },
+        single: false,
+        darkness: 0,
+        gateCol: GATE_COL,
+        bridgeCol0: BRIDGE_COL0,
       };
       return {
         map,
@@ -575,10 +579,14 @@ export function createLevel6(opts: Level6Options): Level6 {
       if (phase === 'dialogue') phase = resumePhase === 'dialogue' ? 'play' : resumePhase;
       return [];
     },
+    poll() {
+      if (active()) addUnwatched(unw.tick());
+      return pending.splice(0);
+    },
     dialogueLine: () => [],
     nameChosen: () => [],
     setAid() {
-      /* The single-tab aid belongs to F17. */
+      /* The single-tab button is shown by the application. */
     },
     page: () => null,
     linkClicked() {
@@ -598,7 +606,17 @@ export function createLevel6(opts: Level6Options): Level6 {
         case 'bridge':
           return { tiles: bridgeTilesNow(), full: bridgeFull(), ticks: bridgeTicks, armed };
         case 'level6':
-          return { role, phase, status, pipIn, pipHere, peer: pair.peer(), step: lastStep ?? null, ticks };
+          return {
+            role,
+            phase,
+            status,
+            pipIn,
+            pipHere,
+            peer: pair.peer(),
+            step: lastStep ?? null,
+            ticks,
+            watched: watch.isWatched(),
+          };
         case 'statues':
           return { statues: statues.map((s) => ({ col: s.col, flip: s.flip })) };
         default:

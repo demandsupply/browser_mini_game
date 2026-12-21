@@ -46,6 +46,9 @@ import { createLevel4 } from './game/levels/l04/logic';
 import { L05_HINTS } from './game/levels/l05/data';
 import { L06_HINTS } from './game/levels/l06/data';
 import { createLevel5 } from './game/levels/l05/logic';
+import { createLevel6 } from './game/levels/l06/logic';
+import { createLevel6Single } from './game/levels/l06/single';
+import { mountLevel6Panel } from './dom/ui/level6-panel';
 import { mountFakeAlert } from './dom/ui/fake-alert';
 import { createTitleScroller, formatCode, titleWindow } from './game/levels/l03/title-scroll';
 import { createKeypad } from './dom/ui/keypad';
@@ -142,6 +145,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   services.session.set(SESSION.key, '1');
   const store = createSaveStore(services.local);
   const query = services.nav.params();
+  /** Tab B of level 6 (GDD 8.6): the address carries `scheda=2` until the level ends. */
+  let tabB = query.get('scheda') === '2';
   if (query.has('reset')) {
     // Hidden reset (GDD 10.4): wipe the save and carry on as a first launch.
     store.reset();
@@ -164,6 +169,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   if (test?.level != null) {
     gs.jumpTo(test.level, test.checkpoint, test.lang ?? 'it', seed, now);
   }
+  // The other half of level 6 opens straight into the level of the shared save.
+  if (tabB && gs.screen() === 'title' && gs.save().level === 6 && gs.hasProgress()) gs.continueGame();
   i18n.setLang(loaded.status === 'ok' || test?.level != null ? gs.save().lang : (test?.lang ?? suggested));
 
   const director = createDirector({
@@ -240,6 +247,25 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         bubbleTicks,
       });
     }
+    if (gs.level() === 6) {
+      if (save.levelState.single === true) {
+        return createLevel6Single({ checkpoint: save.checkpoint, levelState: save.levelState });
+      }
+      return createLevel6({
+        role: tabB ? 'B' : 'A',
+        checkpoint: save.checkpoint,
+        levelState: save.levelState,
+        rng: createRng(save.seed).fork('l06'),
+        manual: test?.manual ?? false,
+        deps: {
+          bus: services.bus,
+          clock: services.clock,
+          visibility: services.visibility,
+          lifecycle: services.lifecycle,
+        },
+        bubbleTicks,
+      });
+    }
     return createTestRoom();
   });
   const glitchDirector = createGlitchDirector({
@@ -275,7 +301,10 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const overlays = mountOverlays({ i18n, services, leader });
   overlays.setFramed(gs.screen() === 'iframe');
   const consoleMessages = createConsoleMessages({ console: services.console, i18n });
-  const halted = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden || leader.isPaused();
+  /** Level 6 keeps running in a hidden tab: its unwatched time is measured with the clock (GDD 8.6). */
+  const inLevel6 = (): boolean => levelOpen() && gs.level() === 6;
+  const halted = (): boolean =>
+    ui.isOpen() || stage.isTooSmall() || (documentHidden && !inLevel6()) || leader.isPaused();
   /** Logical pause: panels, small window, hidden tab, dialogues and the name window (GDD 6.2). */
   const paused = (): boolean =>
     halted() || dialogue.isOpen() || nameWindow.isOpen() || notes.isOpen() || fakeAlert.isOpen();
@@ -494,6 +523,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           break;
         case 'complete':
           eventLog.push('complete');
+          if (tabB) {
+            // The other half is done: its address goes back to the plain one.
+            tabB = false;
+            const p = services.nav.params();
+            p.delete('scheda');
+            services.nav.replaceParams(p);
+          }
           gs.advanceLevel((gs.level() ?? 1) + 1);
           break;
       }
@@ -659,11 +695,57 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     widthHandle.place(boxW, STAGE.headerHeight + (boxH - LEVEL4.handle.h) / 2);
   }
 
+  // Level 6 (GDD 8.6): link to the other half, single-tab button and status text.
+  const level6Panel = mountLevel6Panel({
+    layer: stage.root,
+    i18n,
+    params: () => services.nav.params(),
+    onLinkClick: () => {
+      if (inLevel6() && !paused()) handleLevelEvents(room.current.linkClicked());
+    },
+    onSingle: () => {
+      if (!inLevel6()) return;
+      const save = gs.save();
+      gs.saveCheckpoint(save.checkpoint, { ...save.levelState, single: true });
+      gs.goto('level', 6);
+    },
+  });
+  function syncLevel6(): void {
+    const v = inLevel6() ? room.current.view()?.level6 : null;
+    if (!v) {
+      level6Panel.render({ link: false, single: false, text: null });
+      return;
+    }
+    const aid = hints.aidActive() && ['open', 'gate', 'bridge'].includes(hints.stepId());
+    const offered =
+      !v.single && v.status === 'active' && (v.singleOffered || aid || services.bus.transport === 'none');
+    const text: TextKey | null =
+      v.status === 'moved'
+        ? 'ui.dup.moved'
+        : v.status === 'doneOther'
+          ? 'l06.done_other'
+          : v.leftShown
+            ? 'l06.left_a'
+            : v.empty
+              ? 'l06.b.empty'
+              : null;
+    level6Panel.render({ link: v.linkVisible, single: offered, text });
+  }
+  // A hidden tab gets no animation frames: its unwatched time still counts (never in manual mode).
+  if (!(test?.manual ?? false)) {
+    services.clock.every(1000, () => {
+      if (!inLevel6() || !room.current.poll) return;
+      handleLevelEvents(room.current.poll());
+      syncLevel6();
+    });
+  }
+
   function tick(): void {
     // The title scrolls even with a panel open, but only while the tab is visible.
     if (titleOn && !documentHidden && scroller.tick()) emitTitleStep();
     mainTick();
     syncCanvas();
+    syncLevel6();
     syncTitleState();
   }
 
@@ -823,6 +905,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         : musicFor(screen, gs.level()),
     );
     stage.setFreeWidth(screen === 'level' && gs.level() === 4);
+    // In level 6 the tabs are told apart by the pair logic, not by the election of tab 'main'.
+    leader.setExclusive(!(tabB || (screen === 'level' && gs.level() === 6)));
     if (screen === 'level') {
       const start = forcedStart ?? { loaded: pageLoad, flicker: false };
       forcedStart = null;
@@ -837,6 +921,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       if (gs.level() === 4) handleLevelEvents(room.current.setWindow(windowMetrics()));
     }
     syncCanvas();
+    syncLevel6();
     renderPage();
     glitchDirector.setContext(
       screen === 'level' ? Math.max(gs.level() ?? 1, 1) : screen === 'post' ? 'post' : 'menu',
@@ -994,6 +1079,7 @@ function createRoomHolder(make: () => Room): { current: Room; reset(): void } {
   const holder = {
     current: make(),
     reset() {
+      holder.current.dispose?.();
       holder.current = make();
     },
   };
