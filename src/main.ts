@@ -1,5 +1,6 @@
 import './styles/ui.css';
 import type { TestOptions } from './app';
+import { createWebAudioEngine } from './audio/webaudio';
 import { createBrowserServices } from './services';
 
 const services = createBrowserServices();
@@ -14,7 +15,7 @@ async function boot(): Promise<void> {
     attach = api.attach;
   }
   const { startApp } = await import('./app');
-  const app = startApp({ services, test });
+  const app = startApp({ services, test, audio: createWebAudioEngine() });
   attach?.(app);
 }
 

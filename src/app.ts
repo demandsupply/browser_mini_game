@@ -5,6 +5,9 @@ import { makeInput } from './core/input';
 import { createRng } from './core/rng';
 import { createSaveStore } from './core/save/store';
 import { createLeader } from './core/tabs/leader';
+import { createDirector, DEFAULT_AUDIO_SETTINGS, TITLE_VOLUME, type ThemeRequest } from './audio/director';
+import type { AudioEngine } from './audio/engine';
+import { themeForLevel } from './audio/logic/themes';
 import { mountOverlays } from './dom/ui/overlays';
 import { createStepper } from './core/stepper';
 import { createKeyReader } from './dom/keys';
@@ -20,6 +23,7 @@ import { BootScene } from './scenes/BootScene';
 import type { SceneBridge } from './scenes/bridge';
 import { LEVEL_SCENE_KEY, LevelScene } from './scenes/LevelScene';
 import { TITLE_SCENE_KEY, TitleScene } from './scenes/TitleScene';
+import type { AudioState } from './audio/engine';
 import type { Services } from './services/types';
 
 /** Options coming from the test build URL parameters (PIANO 2.2). */
@@ -48,11 +52,13 @@ export interface App {
   paused(): boolean;
   /** State of the tab election (GDD 7.4). */
   tabState(): string;
+  /** Audio state for the test API. */
+  audio(): { state: AudioState; theme: string | null };
 }
 
 const sceneFor = (screen: Screen): string => (screen === 'level' ? LEVEL_SCENE_KEY : TITLE_SCENE_KEY);
 
-export function startApp(deps: { services: Services; test: TestOptions | null }): App {
+export function startApp(deps: { services: Services; test: TestOptions | null; audio: AudioEngine }): App {
   const { services, test } = deps;
   const root = document.querySelector<HTMLElement>('#stage');
   if (!root) throw new Error('missing #stage');
@@ -83,6 +89,21 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
     gs.jumpTo(test.level, test.checkpoint, test.lang ?? 'it', seed, now);
   }
   i18n.setLang(loaded.status === 'ok' || test?.level != null ? gs.save().lang : (test?.lang ?? suggested));
+
+  const director = createDirector({
+    engine: deps.audio,
+    clock: services.clock,
+    rng: createRng(gs.save().seed).fork('audio'),
+  });
+  const applyAudioSettings = (): void => {
+    const { music, sfx, muted } = gs.save().settings;
+    director.settings({ ...DEFAULT_AUDIO_SETTINGS, music, sfx, muted });
+  };
+  applyAudioSettings();
+  // Autoplay policies: the context is created and resumed on the first click or key.
+  services.lifecycle.onUserLook(() => {
+    director.unlock();
+  });
 
   const stage = mountStage(root, services.viewport, i18n);
   mountLangButton(stage.headerTools, i18n);
@@ -173,6 +194,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
         gs.dismissMobile();
       },
       chooseLang: (lang) => {
+        director.unlock();
         i18n.setLang(lang);
         gs.chooseLang(lang);
       },
@@ -200,6 +222,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
       },
       updateSettings: (patch) => {
         gs.updateSettings(patch);
+        applyAudioSettings();
       },
     },
     onChange: () => {
@@ -224,6 +247,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
     if (panel) ui.show(panel);
     else ui.hide();
     prevMask = 0;
+    director.play(musicFor(screen, gs.level()));
     if (screen === 'level') room.reset();
     chrome();
   };
@@ -234,6 +258,19 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
   });
   services.visibility.onChange((hidden) => {
     documentHidden = hidden;
+    director.setHidden(hidden);
+  });
+  director.setHidden(documentHidden);
+  // M mutes or unmutes (GDD 5.1), unless the player is typing.
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyM' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) {
+      if (!(target instanceof HTMLInputElement && target.type === 'checkbox')) return;
+    }
+    gs.updateSettings({ muted: !gs.save().settings.muted });
+    applyAudioSettings();
+    ui.refresh();
   });
 
   const game = new Phaser.Game({
@@ -280,6 +317,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null })
     simulatedMask: () => simMask,
     paused,
     tabState: () => leader.state(),
+    audio: () => ({ state: director.state(), theme: director.theme() }),
   };
 }
 
@@ -292,4 +330,14 @@ function createTestRoomHolder(): { current: Room; reset(): void } {
     },
   };
   return holder;
+}
+
+/** Music of each screen (GDD 5.4): T1 quiet on the title, one theme per group of levels, silence afterwards. */
+function musicFor(screen: Screen, level: number | null): ThemeRequest | null {
+  if (screen === 'level') {
+    const n = Math.max(level ?? 1, 1);
+    return { id: themeForLevel(n), level: n };
+  }
+  if (screen === 'post' || screen === 'iframe') return null;
+  return { id: 'T1', volume: TITLE_VOLUME, title: true };
 }

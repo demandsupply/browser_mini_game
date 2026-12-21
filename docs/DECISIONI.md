@@ -186,3 +186,17 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 - Decisione: (1) `dom/ui/overlays.ts` monta `dup-overlay` (duplicata e spostata, pulsante `dup-here` sempre presente, anche per `ui.dup.moved`), `iframe-overlay` (testo `sys.iframe.01` e link `target="_blank"` all'indirizzo corrente) e `storage-warning` (banner mostrato una volta, si chiude con un clic). (2) Un `pointerdown` sull'overlay duplicato posta `looking` direttamente sul bus (nessun `Watch` finché non serve, F-livello 6). (3) `?reset` è gestito in `startApp` prima del caricamento e `SaveStore.reset()` cancella anche `still-here.save.corrupt`. (4) L'API di test espone `state().tab` (stato dell'elezione) ed `events()` registra i messaggi ricevuti dal bus come `bus:<tipo>`. (5) Il leader parte con `exclusive` attivo; il livello 6 lo disattiverà.
 - Motivazione: criteri di accettazione F07B, massima semplicità.
 - Conseguenze: `src/app.ts`, `src/dom/ui/overlays.ts`, `src/core/save/store.ts`, `src/testing/test-api.ts`, `e2e/tabs.spec.ts`, `e2e/overlays.spec.ts`.
+
+## D-032 — F08: struttura dell'audio, batteria e accordi lunghi
+- Data: 2026-12-21 · Fase: F08 · Tipo: autonoma
+- Contesto: il GDD §5.3-5.5 non fissa le interfacce e lascia alcuni dettagli aperti (batteria in notazione, accordi da 2 battute, pad con la sola tonica).
+- Decisione: (1) La batteria usa il token `x` (colpo) con durata, ogni strumento (`kick`, `hat`, `snare`) ha una voce propria; `r` = pausa. (2) Il tempo è fisso per sequencer; i cambi di tempo/pitch delle transizioni (rallentamento T1, T5 in maggiore, sfumature) restano a F28. (3) In T6 il pad ribatte l'accordo a ogni battuta (due `w` per accordo): attacco 400 ms e rilascio 800 ms lo rendono continuo. (4) T3: il pad tiene la sola tonica; il lead `bell` è una voce di 8 battute con pause. (5) La nota stonata del titolo (+100 cent) si sceglie con l'RNG con seme `audio` ed è una sola per ogni finestra di 16 battute del lead. (6) `AudioEngine` (`engine.ts`) è iniettato in `startApp` (`webaudio.ts` in produzione, `fake.ts` nei test); `director.ts` decide tema, volumi, muto, sfumatura a scheda nascosta e pompa il sequencer ogni 25 ms con anticipo di 100 ms (schema del ripiego di PIANO F08, usato direttamente: il clock è quello del contesto audio). (7) Varianti di effetti: `sfx.beep.ok`, `sfx.beep.bad`, `sfx.plate.release`, `sfx.ui.confirm`. (8) Il tasto M inverte `muted` (salvato) ed è ignorato nei campi di testo. (9) Sblocco audio su `onUserLook` (clic/tasto) e sulla scelta della lingua. (10) L'eccezione del livello 6 per la scheda nascosta e le transizioni sono rimandate a F28.
+- Motivazione: massima semplicità coerente con GDD e PIANO; test deterministici con il fake.
+- Conseguenze: `src/audio/**`, `src/app.ts`, `src/main.ts`, `src/testing/test-api.ts`, `e2e/audio.spec.ts`.
+
+## D-033 — F08: il test "AudioContext running" solo su Chromium
+- Data: 2026-12-21 · Fase: F08 · Tipo: autonoma
+- Contesto: PIANO F08 chiede il controllo `running` solo su Chromium. Su Firefox headless (Playwright) il contesto resta `suspended` anche dopo più clic, senza errori: non è raggiungibile da codice di gioco.
+- Decisione: il test salta il controllo `running` fuori da Chromium; gli altri test audio (muto, ricarica) girano su tutti e tre i browser.
+- Motivazione: evitare un falso rosso su `verify:full`.
+- Conseguenze: `e2e/audio.spec.ts`.

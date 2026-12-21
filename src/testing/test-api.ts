@@ -90,7 +90,7 @@ export function attach(app: App): void {
         settings: save.settings,
         tick: app.ticks(),
         tab: app.tabState(),
-        audio: { state: 'none', theme: null, muted: save.settings.muted },
+        audio: { ...app.audio(), muted: save.settings.muted },
         perf: { tickMsP95: 0, activeObjects: 0 },
       };
     },

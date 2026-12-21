@@ -1,16 +1,16 @@
 {
   "versione": 1,
   "fase": "F08",
-  "passo": "inizio",
+  "passo": "chiusura",
   "passo_rientro": null,
-  "ciclo_review": 0,
+  "ciclo_review": 1,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
-  "giri_fase": 0,
+  "giri_fase": 6,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: chiusura F07B (squash, tag fase-F07B)",
+  "ultimo_esito": "orchestratore: verify:full verde in verifica-finale",
   "fasi_completate": [
     "F01",
     "F02",
@@ -29,5 +29,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T02:56:16.326Z"
+  "aggiornato": "2026-12-21T03:12:25.697Z"
 }
