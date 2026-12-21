@@ -1,16 +1,16 @@
 {
   "versione": 1,
-  "fase": "F12",
-  "passo": "chiusura",
+  "fase": "F13",
+  "passo": "inizio",
   "passo_rientro": null,
-  "ciclo_review": 1,
+  "ciclo_review": 0,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
   "giri_fase": 8,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: verify:full verde in verifica-finale",
+  "ultimo_esito": "orchestratore: chiusura F12 (squash, tag fase-F12)",
   "fasi_completate": [
     "F01",
     "F02",
@@ -25,7 +25,8 @@
     "F09",
     "F09B",
     "F10",
-    "F11"
+    "F11",
+    "F12"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -34,5 +35,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T08:17:22.983Z"
+  "aggiornato": "2026-12-21T08:18:03.617Z"
 }
