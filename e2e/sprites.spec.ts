@@ -9,7 +9,7 @@ test('diag=sprites renders every generated frame without console errors', async 
   await page.goto('/?diag=sprites');
   await expect(page.getByTestId('diag-sprites-ready')).toBeAttached({ timeout: 15000 });
   expect(Number(await page.getByTestId('diag-sprites-ready').textContent())).toBeGreaterThan(40);
-  await expect(page.locator('#stage canvas')).toBeVisible();
-  await page.locator('#stage canvas').screenshot({ path: 'e2e/__screenshots__/diag-sprites.png' });
+  await expect(page.locator('#stage canvas').first()).toBeVisible();
+  await page.locator('#stage canvas').first().screenshot({ path: 'e2e/__screenshots__/diag-sprites.png' });
   expect(errors).toEqual([]);
 });

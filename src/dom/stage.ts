@@ -33,6 +33,10 @@ export interface Stage {
   readonly root: HTMLElement;
   /** Parent of the Phaser canvas. */
   readonly canvasHost: HTMLElement;
+  /** Level 2: the 2006 site, behind the header and the canvas. */
+  readonly siteLayer: HTMLElement;
+  /** Level 2: Pip of the page, above the canvas. */
+  readonly pageLayer: HTMLElement;
   /** Layer for DOM panels (menus, dialogues...), above the canvas. */
   readonly uiLayer: HTMLElement;
   /** Slot in the header for the language button. */
@@ -66,7 +70,10 @@ export function mountStage(root: HTMLElement, viewport: ViewportService, i18n: I
 
   const canvasHost = div('canvas-host', 'stage-canvas');
   const uiLayer = div('ui-layer', 'stage-ui');
-  root.append(header, canvasHost, uiLayer);
+  const siteLayer = div('site-layer', 'site-layer');
+  siteLayer.hidden = true;
+  const pageLayer = div('page-layer', 'page-layer');
+  root.append(siteLayer, header, canvasHost, pageLayer, uiLayer);
 
   const small = div('small-overlay', 'small-overlay');
   small.hidden = true;
@@ -112,6 +119,8 @@ export function mountStage(root: HTMLElement, viewport: ViewportService, i18n: I
   return {
     root,
     canvasHost,
+    siteLayer,
+    pageLayer,
     uiLayer,
     headerTools: tools,
     scale: () => scale,

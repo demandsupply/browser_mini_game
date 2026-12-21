@@ -25,7 +25,7 @@ test('shell: test room, input, scale, URL cleaning and resume after reload', asy
   const vp = page.viewportSize();
   expect(vp).not.toBeNull();
   const scale = Math.min(Math.max(Math.min((vp?.width ?? 0) / 1024, (vp?.height ?? 0) / 640), 0.75), 2);
-  const box = await page.locator('canvas').boundingBox();
+  const box = await page.locator('[data-testid="canvas-host"] canvas').boundingBox();
   expect(box?.width).toBeCloseTo(1024 * scale, 0);
   expect(box?.height).toBeCloseTo(576 * scale, 0);
 

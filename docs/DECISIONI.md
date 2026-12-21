@@ -242,3 +242,10 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 - Decisione: `e2e/l01.spec.ts` contiene un bot eseguito nella pagina (legge `player()` e la mappa `L01_MAP`, salta buchi e gradini, fa "bunny hop" nelle zone dei Blobbo con salto tenuto premuto per l'altezza piena) che raggiunge la bandiera da `P` con `manual=1` entro 4200 tick; test del nome "Ada" con `level === 2`; test del tempo con `fast=0` (< 7200 tick, marcato `@lungo`); due test per "Preferisco non dirlo" (`Giocatore`/`Player`); `l1-flag` scattato a 70 tick dal checkpoint (testo intero); `l1-look` e `l1-name` generati. I tre PNG non pertinenti (`diag-sprites`, `f07-settings`, `f07-title`) sono ripristinati da `main`. Il passo "F11-test" citato in D-038 non serve più.
 - Motivazione: criteri di accettazione PIANO §5 F11.
 - Conseguenze: `e2e/l01.spec.ts`, `e2e/__screenshots__/l1-*.png`.
+
+## D-040 — F12: livello 2, architettura e correzioni degli e2e esistenti
+- Data: 2026-12-21 · Fase: F12 · Tipo: autonoma
+- Contesto: mini-piano `docs/fasi/F12.md` (GDD §8.2). L'implementazione (logica pura `game/levels/l02`, `dom/site.ts`, `dom/page-pip.ts`, livelli `site-layer`/`page-layer` nello stage, `frame-crack` a linee, collegamenti in `app.ts`/`LevelScene`) era già nel branch; `verify` era rosso negli e2e di fasi precedenti.
+- Decisione: (1) Pip della pagina è un secondo `<canvas>` (nascosto fuori dal livello 2) dentro lo stage: i selettori e2e che usavano `canvas` / `#stage canvas` ora puntano a `[data-testid="canvas-host"] canvas` (`l01`, `shell`, `shell-input`, `glitch`) o a `.first()` (`sprites`, pagina diagnostica). (2) `e2e/glitch.spec.ts`: il livello 2 parte con `cracks 0` → cornice `intact`; il test della cornice rotta usa `checkpoint=page` e si aspetta `broken`. (3) Restano valide le scelte di mini-piano §7 (spinta anche in aria, rilascio minimo 1 tick, pagina come mondo vuoto 1024 × 640, ecc.). Nessun ripiego applicato.
+- Motivazione: i test devono riflettere il nuovo DOM senza abbassare i controlli.
+- Conseguenze: `e2e/{glitch,l01,shell,shell-input,sprites}.spec.ts`.

@@ -1,6 +1,6 @@
 /** Composition root: services, save, game state, stage, DOM panels and Phaser, wired together. */
 import Phaser from 'phaser';
-import { LEVEL1, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, SESSION, STAGE } from './config';
+import { LEVEL1, LEVEL2, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, SESSION, STAGE } from './config';
 import { makeInput } from './core/input';
 import { createRng } from './core/rng';
 import { createSaveStore } from './core/save/store';
@@ -25,6 +25,10 @@ import { mountLangButton } from './dom/ui/lang-button';
 import { mountStage, type Stage } from './dom/stage';
 import { createGameState, type GameState, type Screen } from './game/game-state';
 import { createLevel1 } from './game/levels/l01/logic';
+import { L02_HINTS } from './game/levels/l02/data';
+import { createLevel2 } from './game/levels/l02/logic';
+import { mountSite } from './dom/site';
+import { mountPagePip } from './dom/page-pip';
 import type { LevelEvent, Room } from './game/room';
 import { createTestRoom } from './game/test-room';
 import { createTitleSchedule, type TitleFrame } from './game/title-schedule';
@@ -39,7 +43,7 @@ import {
 } from './core/glitch/director';
 import { mountFrameCrack } from './dom/ui/frame-crack';
 import type { SceneBridge } from './scenes/bridge';
-import { LEVEL_SCENE_KEY, LevelScene } from './scenes/LevelScene';
+import { LEVEL_SCENE_KEY, LevelScene, pipFrameKey } from './scenes/LevelScene';
 import { TITLE_SCENE_KEY, TitleScene } from './scenes/TitleScene';
 import type { AudioState } from './audio/engine';
 import type { Services } from './services/types';
@@ -169,19 +173,33 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const room = createRoomHolder(() => {
     const save = gs.save();
     const coins = save.levelState.coins;
-    return gs.level() === 1
-      ? createLevel1({
-          checkpoint: save.checkpoint,
-          coins: typeof coins === 'number' ? coins : 0,
-          completions: store.loadMeta().completions,
-        })
-      : createTestRoom();
+    if (gs.level() === 1) {
+      return createLevel1({
+        checkpoint: save.checkpoint,
+        coins: typeof coins === 'number' ? coins : 0,
+        completions: store.loadMeta().completions,
+      });
+    }
+    if (gs.level() === 2) return createLevel2({ checkpoint: save.checkpoint, levelState: save.levelState });
+    return createTestRoom();
   });
   const glitchDirector = createGlitchDirector({
     rng: createRng(gs.save().seed).fork('glitch'),
     reduce: () => gs.save().settings.reduceGlitch,
   });
   const frameCrack = mountFrameCrack(stage.canvasHost);
+  const site = mountSite({
+    siteLayer: stage.siteLayer,
+    canvasHost: stage.canvasHost,
+    i18n,
+    onLinkClick: () => {
+      linkClicked();
+    },
+  });
+  const pagePip = mountPagePip(stage.pageLayer, (key) => {
+    const tex = game.textures.exists(key) ? game.textures.get(key).getSourceImage() : null;
+    return tex instanceof HTMLCanvasElement || tex instanceof HTMLImageElement ? tex : null;
+  });
   let glitchFrame: GlitchFrame = glitchDirector.tick();
   let simTicks = 0;
   let levelTicks = 0;
@@ -229,6 +247,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         run.forEach((fn) => {
           fn();
         });
+        renderPage();
       }
     },
   });
@@ -252,22 +271,44 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     fast: () => gs.save().settings.fastHints,
     ...(test?.hintFactor != null ? { scale: test.hintFactor } : {}),
   });
-  const pipAnchor = (): { x: number; y: number } => {
+  /** Head of Pip in bubble-layer px: in the canvas, or on the page (level 2). `null` when he is nowhere. */
+  const pipAnchor = (): { x: number; y: number } | null => {
+    const page = room.current.page();
     const p = room.current.pip();
+    if (page && page.where !== 'canvas') {
+      if (page.where === 'none') return null;
+      // The bubble layer starts below the header (y 56).
+      return { x: p.x + (PHYSICS.hitboxW * LEVEL2.physicsScale) / 2, y: p.y - STAGE.headerHeight };
+    }
     const camX = room.current.view()?.cameraX ?? 0;
     return { x: (p.x + PHYSICS.hitboxW / 2 - Math.round(camX)) * zoom, y: p.y * zoom };
   };
+  /** Hints go to the top of the stage while Pip is outside the canvas (GDD 7.3). */
+  const hintAnchor = (): { x: number; y: number } | null =>
+    room.current.page()?.where === 'canvas' || room.current.page() === null ? pipAnchor() : null;
   const sayHint = (key: TextKey): void => {
     bubbles.hide();
-    hintBubbles.show(key, {}, pipAnchor, 'ui.hint.label');
+    hintBubbles.show(key, {}, hintAnchor, 'ui.hint.label');
   };
   const showLastHint = (): void => {
     const last = hints.last();
     if (last === null) {
       bubbles.hide();
-      hintBubbles.show('ui.hint.none', {}, pipAnchor);
+      hintBubbles.show('ui.hint.none', {}, hintAnchor);
     } else sayHint(last);
   };
+
+  /** Click on the goal link of the site (GDD 8.2): ignored while a panel, a dialogue or a window is open. */
+  function linkClicked(): void {
+    if (!levelOpen() || paused()) return;
+    const events = room.current.linkClicked();
+    for (const e of events) {
+      if (e.t === 'say' && e.key === 'l02.wait.01') eventLog.push('link:wait');
+      if (e.t === 'dialogue' && e.keys[0] === 'l02.link.04') eventLog.push('link:ok');
+    }
+    handleLevelEvents(events);
+    renderPage();
+  }
 
   /** Carries out what the level asks for (GDD 8.1 sequence, checkpoints, deaths). */
   function handleLevelEvents(events: readonly LevelEvent[]): void {
@@ -317,9 +358,21 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         case 'bubble':
           bubbles.show(e.key, {}, undefined, undefined, e.ticks);
           break;
+        case 'save':
+          gs.saveCheckpoint(e.checkpoint, { ...e.levelState });
+          eventLog.push(`save:${e.checkpoint ?? 'null'}`);
+          break;
+        case 'say':
+          bubbles.show(e.key, {}, pipAnchor);
+          eventLog.push(`bubble:${e.key}`);
+          break;
+        case 'hint-step':
+          hints.start(e.id === null ? null : L02_HINTS[e.id]);
+          if (e.id === null) hintBubbles.hide();
+          break;
         case 'complete':
           eventLog.push('complete');
-          gs.advanceLevel(2);
+          gs.advanceLevel((gs.level() ?? 1) + 1);
           break;
       }
     }
@@ -336,11 +389,39 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     syncKeys();
   }
 
+  /** Cracks of the frame in level 2 (the logic decides how many); `null` elsewhere. */
+  const crackLines = (): 0 | 1 | 2 | 3 | null => {
+    const page = levelOpen() ? room.current.page() : null;
+    return page ? (page.cracks as 0 | 1 | 2 | 3) : null;
+  };
+  const crackState = (lines: 0 | 1 | 2 | 3): GlitchFrame['frameCrack'] =>
+    lines === 0 ? 'intact' : lines === 3 ? 'broken' : 'cracked';
+  /** Tells the GlitchDirector the state of the frame before its tick; the lines are drawn after it. */
+  function presetFrameCrack(): void {
+    const lines = crackLines();
+    if (lines !== null) glitchDirector.setFrameCrack(crackState(lines));
+  }
+  function applyFrameCrack(): void {
+    const lines = crackLines();
+    if (lines === null) frameCrack.set(glitchFrame.frameCrack);
+    else frameCrack.set(crackState(lines), lines);
+  }
+
+  /** Draws the DOM of the page (site, canvas geometry, Pip of the page) from the logic. */
+  function renderPage(): void {
+    const page = levelOpen() ? room.current.page() : null;
+    site.setVisible(page !== null);
+    site.render(page);
+    const p = page?.pip ?? null;
+    pagePip.render(p, p ? pipFrameKey(p, simTicks) : '');
+  }
+
   function tick(): void {
     if (halted() && levelOpen()) return;
     simTicks++;
+    presetFrameCrack();
     glitchFrame = glitchDirector.tick();
-    frameCrack.set(glitchFrame.frameCrack);
+    applyFrameCrack();
     if (levelOpen()) {
       bubbles.tick();
       hintBubbles.tick();
@@ -362,6 +443,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       room.current.setAid(hints.aidActive());
       handleLevelEvents(room.current.tick(makeInput(mask, prevMask)));
       prevMask = mask;
+      renderPage();
     } else {
       titleFrame = schedule.tick();
     }
@@ -375,6 +457,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     levelNumber: () => (levelOpen() ? (gs.level() ?? 0) : 0),
     levelTicks: () => levelTicks,
     glitch: () => glitchFrame,
+    reduceGlitch: () => gs.save().settings.reduceGlitch,
     sceneReady(key) {
       readyScene = key;
     },
@@ -493,10 +576,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       bubbles.hide();
       hintBubbles.hide();
     }
+    renderPage();
     glitchDirector.setContext(
       screen === 'level' ? Math.max(gs.level() ?? 1, 1) : screen === 'post' ? 'post' : 'menu',
     );
     dialogue.setLevel(screen === 'level' ? gs.level() : null);
+    presetFrameCrack();
+    applyFrameCrack();
     if (screen !== 'level') {
       bubbles.hide();
       hintBubbles.hide();
@@ -656,6 +742,7 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
   if (level === 1 && checkpoint !== LEVEL1.flagCheckpointId) {
     return { id: 'flag', keys: ['l01.hint.s1', 'l01.hint.s2', 'l01.hint.s3'] };
   }
+  if (level === 2) return L02_HINTS[checkpoint === 'page' ? 'climb' : 'crack'];
   return null;
 }
 

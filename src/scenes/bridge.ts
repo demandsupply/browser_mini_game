@@ -14,6 +14,8 @@ export interface SceneBridge {
   levelNumber(): number;
   /** Ticks since the level started (banner timing). */
   levelTicks(): number;
+  /** "Reduce glitches" setting (the HUD tremor is off with it). */
+  reduceGlitch(): boolean;
   /** Effects of the GlitchDirector for the current tick (GDD 4.3). */
   glitch(): GlitchFrame;
   /** Called by every scene once its objects exist. */

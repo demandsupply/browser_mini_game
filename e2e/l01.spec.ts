@@ -43,7 +43,7 @@ const BOT = `((maxTicks, map) => {
 })`;
 
 const shot = (page: Page, name: string): Promise<Buffer> =>
-  page.locator('#stage canvas').screenshot({ path: `e2e/__screenshots__/${name}.png` });
+  page.locator('[data-testid="canvas-host"] canvas').screenshot({ path: `e2e/__screenshots__/${name}.png` });
 
 const dialogueKey = (page: Page): Promise<string | null> =>
   page.evaluate<string | null>(`${api}.dialogue().key`);

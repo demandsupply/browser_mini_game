@@ -171,4 +171,13 @@ describe('settings and games', () => {
     expect(gs.level()).toBe(0);
     expect(gs.save().level).toBe(1);
   });
+
+  it('saves level 2 progress with a null checkpoint and persists it', () => {
+    const { gs, store } = make();
+    gs.jumpTo(2, 'page', 'it', 1, 1);
+    gs.saveCheckpoint(null, { cracks: 1, counterTouched: false });
+    expect(gs.save().checkpoint).toBeNull();
+    expect(gs.save().levelState).toEqual({ cracks: 1, counterTouched: false });
+    expect(store.load(1, 2).save.levelState).toEqual({ cracks: 1, counterTouched: false });
+  });
 });

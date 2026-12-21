@@ -31,5 +31,7 @@ export function createTestRoom(): Room {
     dialogueLine: () => [],
     nameChosen: () => [],
     setAid: () => undefined,
+    page: () => null,
+    linkClicked: () => [],
   };
 }

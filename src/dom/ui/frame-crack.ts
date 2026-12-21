@@ -3,7 +3,8 @@ import type { FrameCrackState } from '../../core/glitch/director';
 
 export interface FrameCrack {
   readonly element: HTMLElement;
-  set(state: FrameCrackState): void;
+  /** The optional line count (0-3) overrides how many cracks are drawn; without it: cracked = 2, broken = 3. */
+  set(state: FrameCrackState, lines?: 0 | 1 | 2 | 3): void;
   state(): FrameCrackState;
 }
 
@@ -21,6 +22,7 @@ export function mountFrameCrack(host: HTMLElement): FrameCrack {
   el.className = 'frame-crack';
   el.dataset.testid = 'frame-crack';
   el.dataset.state = 'intact';
+  el.dataset.cracks = '0';
   el.hidden = true;
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 100 100');
@@ -36,15 +38,18 @@ export function mountFrameCrack(host: HTMLElement): FrameCrack {
   el.append(svg);
   host.append(el);
   let current: FrameCrackState = 'intact';
+  let shown = 0;
   return {
     element: el,
     state: () => current,
-    set(state) {
-      if (state === current) return;
+    set(state, lines) {
+      const visible = lines ?? (state === 'broken' ? 3 : state === 'cracked' ? 2 : 0);
+      if (state === current && visible === shown) return;
       current = state;
+      shown = visible;
       el.dataset.state = state;
+      el.dataset.cracks = String(visible);
       el.hidden = state === 'intact';
-      const visible = state === 'broken' ? 3 : state === 'cracked' ? 2 : 0;
       paths.forEach((p, i) => {
         p.style.display = i < visible ? '' : 'none';
       });

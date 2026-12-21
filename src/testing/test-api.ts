@@ -103,9 +103,17 @@ export function attach(app: App): void {
     player() {
       if (gs.screen() !== 'level') return null;
       const p = app.room().pip();
-      return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, onGround: p.grounded, where: 'canvas' };
+      const where = app.room().page()?.where ?? 'canvas';
+      return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, onGround: p.grounded, where };
     },
-    entity: () => null,
+    entity(name: string) {
+      const page = gs.screen() === 'level' ? app.room().page() : null;
+      if (!page) return null;
+      if (name === 'frame') return { cracks: page.cracks };
+      if (name === 'counter') return { n: page.counter };
+      if (name === 'link') return { ...page.link };
+      return null;
+    },
     step(ticks: number) {
       app.step(ticks);
     },

@@ -293,6 +293,8 @@ export function createLevel1(opts: Level1Options): Room {
         pose: look ? 'look' : 'normal',
         clearTicks: letters ? clearT : null,
         dead: dead > 0,
+        pipInCanvas: true,
+        hudJitter: 0,
       };
     },
     dialogueLine(key) {
@@ -321,5 +323,7 @@ export function createLevel1(opts: Level1Options): Room {
     setAid(on) {
       aid = on;
     },
+    page: () => null,
+    linkClicked: () => [],
   };
 }

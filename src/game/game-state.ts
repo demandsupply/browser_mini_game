@@ -45,7 +45,7 @@ export interface GameState {
   /** Stores the player's name (GDD 8.1) and saves. */
   setName(name: string): void;
   /** Saves a checkpoint of the current level with its level state (GDD 7.1). */
-  saveCheckpoint(id: string, levelState: Record<string, unknown>): void;
+  saveCheckpoint(id: string | null, levelState: Record<string, unknown>): void;
   /** Counts a death (GDD 8.0). */
   addDeath(): void;
   /** Moves on to the next level without a loading screen (GDD 8.1): fresh checkpoint and level state. */

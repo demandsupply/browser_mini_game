@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { LEVEL1, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
+import { LEVEL1, LEVEL_SKY, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../config';
+import type { PipState } from '../game/entities/pip';
 import type { TextKey } from '../i18n/keys';
 import type { LevelView } from '../game/room';
 import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
@@ -8,7 +9,24 @@ import type { SceneBridge } from './bridge';
 
 export const LEVEL_SCENE_KEY = 'Level';
 
-const SKY = 0x6ec6ff;
+/** Texture of Pip for a state: used by the scene and by Pip of the page (level 2). */
+export function pipFrameKey(
+  pip: PipState,
+  ticks: number,
+  pose: 'normal' | 'look' = 'normal',
+  hurt = false,
+): string {
+  const moving = Math.abs(pip.vx) > 5;
+  if (hurt) return 'pip_hurt_0';
+  if (pose === 'look') return `pip_look_${String(Math.floor(ticks / 15) % 2)}`;
+  if (!pip.grounded) return pip.vy < 0 ? 'pip_jump_0' : 'pip_fall_0';
+  return moving
+    ? `pip_walk_${String(Math.floor(ticks / 6) % 4)}`
+    : `pip_idle_${String(Math.floor(ticks / 30) % 2)}`;
+}
+
+const SKY = LEVEL_SKY[1] ?? 0x6ec6ff;
+const HUD_POSITION = { x: 6, y: 6 } as const;
 const FALL_GRAVITY = 0.35;
 
 interface Built {
@@ -48,7 +66,7 @@ export class LevelScene extends Phaser.Scene {
         .setScrollFactor(0)
         .setDepth(20);
     this.hud = text(8, '#ffffff')
-      .setPosition(6, 6)
+      .setPosition(HUD_POSITION.x, HUD_POSITION.y)
       .setShadow(1, 1, '#000000', 0, false, true)
       .setVisible(false);
     this.bannerTitle = text(16, '#ffffff')
@@ -156,17 +174,9 @@ export class LevelScene extends Phaser.Scene {
     const built = this.built;
     const ticks = bridge.ticks();
     const pip = room.pip();
-    const moving = Math.abs(pip.vx) > 5;
-    let key = !pip.grounded
-      ? pip.vy < 0
-        ? 'pip_jump_0'
-        : 'pip_fall_0'
-      : moving
-        ? `pip_walk_${String(Math.floor(ticks / 6) % 4)}`
-        : `pip_idle_${String(Math.floor(ticks / 30) % 2)}`;
-    if (view?.pose === 'look') key = `pip_look_${String(Math.floor(ticks / 15) % 2)}`;
-    if (view?.dead) key = 'pip_hurt_0';
-    this.pip.setTexture(key);
+    this.pip.setTexture(pipFrameKey(pip, ticks, view?.pose ?? 'normal', view?.dead ?? false));
+    this.pip.setVisible(view?.pipInCanvas ?? true);
+    this.cameras.main.setBackgroundColor(LEVEL_SKY[bridge.levelNumber()] ?? SKY);
     // Sprite 12 x 16 over a hitbox 10 x 15 centred in x, feet aligned.
     this.pip.setPosition(
       pip.x - (PHYSICS.spriteW - PHYSICS.hitboxW) / 2,
@@ -210,7 +220,11 @@ export class LevelScene extends Phaser.Scene {
     const i18n = this.bridge.i18n;
     const level = this.bridge.levelNumber();
     this.hud?.setVisible(view !== null);
-    if (view) this.hud?.setText(i18n.t('ui.hud.coins', { n: String(view.coins).padStart(2, '0') }));
+    if (view) {
+      this.hud?.setText(i18n.t('ui.hud.coins', { n: String(view.coins).padStart(2, '0') }));
+      const jitter = this.bridge.reduceGlitch() ? 0 : view.hudJitter;
+      this.hud?.setPosition(HUD_POSITION.x + jitter, HUD_POSITION.y);
+    }
     const banner = level >= 1 && level < 10 && this.bridge.levelTicks() < LEVEL1.bannerTicks;
     this.bannerTitle?.setVisible(banner);
     this.bannerName?.setVisible(banner);

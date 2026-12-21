@@ -17,11 +17,11 @@ test('glitch level 9 effects run for 600 ticks without errors', async ({ page })
 
 test('glitch level 2: frame-crack is shown on the canvas border', async ({ page }) => {
   const errors = collectErrors(page);
-  await open(page, '?manual=1&level=2&lang=en');
+  await open(page, '?manual=1&level=2&checkpoint=page&lang=en');
   await step(page, 2);
-  await expect(page.getByTestId('frame-crack')).toHaveAttribute('data-state', 'cracked');
+  await expect(page.getByTestId('frame-crack')).toHaveAttribute('data-state', 'broken');
   const crack = await page.getByTestId('frame-crack').boundingBox();
-  const canvas = await page.locator('canvas').first().boundingBox();
+  const canvas = await page.locator('[data-testid="canvas-host"] canvas').first().boundingBox();
   expect(crack).not.toBeNull();
   expect(canvas).not.toBeNull();
   if (crack && canvas) {

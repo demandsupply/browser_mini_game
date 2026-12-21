@@ -293,3 +293,47 @@ export const LEVEL1 = {
   checkpointId: 'c1',
   flagCheckpointId: 'flag',
 } as const;
+
+/** Sky colour of each level (GDD 4.2: palette A for level 1, palette B from level 2). */
+export const LEVEL_SKY: Readonly<Record<number, number>> = {
+  0: 0x6ec6ff,
+  1: 0x6ec6ff,
+  2: 0x7fb8d9,
+  3: 0x7fb8d9,
+  4: 0x7fb8d9,
+};
+
+/** GDD 8.2: level 2 numbers (ticks unless noted; positions in stage px). */
+export const LEVEL2 = {
+  /** 1 s of continuous push makes a crack. */
+  pushTicks: 60,
+  /** The canvas shrinks in 0.8 s. */
+  shrinkTicks: 48,
+  /** The site recomposes in 0.8 s. */
+  regroupTicks: 48,
+  /** The link trembles for 0.3 s by +-2 px. */
+  shakeTicks: 18,
+  shakeStepTicks: 2,
+  shakePx: 2,
+  /** The link outline goes 1 -> 3 -> 1 px at 1 Hz. */
+  pulsePeriod: 60,
+  physicsScale: 2,
+  /** Hitbox of Pip on the page at the start of part B (feet on the top of the footer). */
+  pageStart: { x: 542, y: 594 },
+  canvasFull: { x: 0, y: 56, w: 1024, h: 576 },
+  canvasSmall: { x: 24, y: 328, w: 512, h: 288 },
+  /** HUD tremor: `px` for `ticks` ticks every `period` ticks. */
+  hudJitter: { px: 1, ticks: 3, period: 45 },
+  /** Help arrow blinks at 1 Hz. */
+  arrowPeriod: 30,
+  /** Intro bubble delay (after the banner) and the hint times of the click step (seconds). */
+  bannerTicks: 90,
+  clickHintSeconds: [20, 45, 90],
+  /** Visitor counter after Pip lands on it. */
+  counterBefore: 3,
+  counterAfter: 4,
+  pageWidth: 1024,
+  pageHeight: 640,
+  /** Gap used to decide that Pip stands on an element (px). */
+  supportEps: 0.01,
+} as const;

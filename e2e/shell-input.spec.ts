@@ -92,9 +92,11 @@ test('shell: a too small window shows the overlay, resizing hides it', async ({ 
 test('shell: the canvas scale follows the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, room);
-  const box = await page.locator('canvas').boundingBox();
+  const box = await page.locator('[data-testid="canvas-host"] canvas').boundingBox();
   expect(box?.width).toBeCloseTo(1280, 0);
   expect(box?.height).toBeCloseTo(720, 0);
   await page.setViewportSize({ width: 768, height: 480 });
-  await expect.poll(async () => (await page.locator('canvas').boundingBox())?.width ?? 0).toBeCloseTo(768, 0);
+  await expect
+    .poll(async () => (await page.locator('[data-testid="canvas-host"] canvas').boundingBox())?.width ?? 0)
+    .toBeCloseTo(768, 0);
 });

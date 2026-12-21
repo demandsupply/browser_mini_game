@@ -15,3 +15,16 @@ describe('frame-crack', () => {
     expect([...c.element.querySelectorAll('path')].every((p) => p.style.display === '')).toBe(true);
   });
 });
+
+describe('frame-crack lines', () => {
+  it('draws the requested number of lines and exposes it', () => {
+    const c = mountFrameCrack(document.createElement('div'));
+    c.set('cracked', 1);
+    expect(c.element.dataset.cracks).toBe('1');
+    expect([...c.element.querySelectorAll('path')].filter((p) => p.style.display === '').length).toBe(1);
+    c.set('broken');
+    expect(c.element.dataset.cracks).toBe('3');
+    c.set('cracked');
+    expect(c.element.dataset.cracks).toBe('2');
+  });
+});

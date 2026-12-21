@@ -18,7 +18,17 @@ export type LevelEvent =
   | { readonly t: 'name-prompt' }
   | { readonly t: 'glitch'; readonly trigger: 'turn' }
   | { readonly t: 'bubble'; readonly key: TextKey; readonly ticks: number }
-  | { readonly t: 'complete' };
+  | { readonly t: 'complete' }
+  /** Saves progress: `checkpoint` may be `null` (level start) and `levelState` is level specific. */
+  | {
+      readonly t: 'save';
+      readonly checkpoint: string | null;
+      readonly levelState: Readonly<Record<string, unknown>>;
+    }
+  /** A bubble above Pip (in the canvas or on the page) with the standard lifetime. */
+  | { readonly t: 'say'; readonly key: TextKey }
+  /** Starts a hint step of the level (`null` stops the hints). */
+  | { readonly t: 'hint-step'; readonly id: 'crack' | 'climb' | 'click' | null };
 
 export interface Blobbo {
   readonly x: number;
@@ -44,6 +54,31 @@ export interface LevelView {
   readonly clearTicks: number | null;
   /** Pip is not drawn while dead (the respawn is pending). */
   readonly dead: boolean;
+  /** False while Pip is drawn somewhere else (level 2 page). */
+  readonly pipInCanvas: boolean;
+  /** HUD tremor offset in px (0 when none). */
+  readonly hudJitter: number;
+}
+
+/** Where Pip is: in the canvas, on the HTML page, or nowhere (level 2 transitions). */
+export type PipPlace = 'canvas' | 'page' | 'none';
+
+/** What the DOM site shows (level 2); coordinates in stage px. */
+export interface PageView {
+  readonly where: PipPlace;
+  /** Cracks drawn on the frame, 0..3. */
+  readonly cracks: number;
+  /** Canvas geometry: 0 = full size, 1 = small box in the page. */
+  readonly canvasT: number;
+  readonly siteAlpha: number;
+  /** Pip of the page (stage px, hitbox), or `null` while he is not there. */
+  readonly pip: PipState | null;
+  readonly counter: 3 | 4;
+  readonly link: { readonly armed: boolean; readonly pulsePx: number; readonly shakeX: number };
+  /** Element the S3 help arrow points to, or `null`. */
+  readonly arrow: string | null;
+  /** True while the arrow is in the visible half of its blink. */
+  readonly arrowOn: boolean;
 }
 
 export interface Room {
@@ -58,4 +93,8 @@ export interface Room {
   nameChosen(picked: boolean): LevelEvent[];
   /** S3 aid of the hints. */
   setAid(on: boolean): void;
+  /** The 2006 site and Pip of the page (level 2 only; `null` elsewhere). */
+  page(): PageView | null;
+  /** The player clicked the goal link of the site. */
+  linkClicked(): LevelEvent[];
 }
