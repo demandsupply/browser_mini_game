@@ -40,6 +40,8 @@ export interface GameState {
   /** Photosensitivity warning confirmed; `reduce` turns "reduce glitches" on. */
   acknowledgePhoto(reduce: boolean): void;
   updateSettings(patch: Partial<Settings>): void;
+  /** Records a note of Marco as read (GDD 9.1); true when it was new. */
+  noteFound(id: string): boolean;
   /** Stores the player's name (GDD 8.1) and saves. */
   setName(name: string): void;
   /** Starts from scratch keeping language, warning acknowledgement and settings (GDD 6.3). */
@@ -119,6 +121,12 @@ export function createGameState(o: GameStateOptions): GameState {
         settings: { ...save.settings, reduceGlitch: reduce || save.settings.reduceGlitch },
       };
       persist();
+    },
+    noteFound(id) {
+      if (save.notesFound.includes(id)) return false;
+      save = { ...save, notesFound: [...save.notesFound, id] };
+      persist();
+      return true;
     },
     setName(name) {
       save = { ...save, name };

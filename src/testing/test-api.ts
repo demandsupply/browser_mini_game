@@ -1,6 +1,7 @@
 /** Test-only hooks. Imported by main.ts only in the test build. */
 import { Action } from '../core/input';
 import type { App, TestOptions } from '../app';
+import type { NoteId } from '../dom/ui/note';
 import type { TextKey } from '../i18n/keys';
 import type { Services } from '../services/types';
 import { mountServicesDiag } from './diag-services';
@@ -45,6 +46,8 @@ export function readTestOptions(services: Services): TestOptions {
     return Number(raw);
   };
   const lang = params.get('lang');
+  const rawFactor = Number(params.get('hintScale'));
+  const factor = rawFactor >= 0.01 && rawFactor <= 1 ? rawFactor : null;
   const level = uint('level');
   const options: TestOptions = {
     seed: uint('seed'),
@@ -53,6 +56,7 @@ export function readTestOptions(services: Services): TestOptions {
     level: level !== null && level <= 10 ? level : null,
     checkpoint: params.get('checkpoint'),
     lang: lang === 'it' || lang === 'en' ? lang : null,
+    hintFactor: factor,
   };
   if (params.has('level') || params.has('checkpoint')) {
     params.delete('level');
@@ -129,7 +133,18 @@ export function attach(app: App): void {
     showBubble(key: string) {
       app.showBubble(key as TextKey);
     },
-    hints: () => ({ step: '', unlocked: 0 }),
+    hints: () => app.hints(),
+    /** Test-only: starts the three level 1 hints as a step (real levels define their own). */
+    startTestHints() {
+      app.setHintStep({ id: 'flag', keys: ['l01.hint.s1', 'l01.hint.s2', 'l01.hint.s3'] });
+    },
+    pressHint() {
+      app.showLastHint();
+    },
+    /** Test-only: opens a note of Marco. */
+    openNote(id: string) {
+      app.openNote(id as NoteId);
+    },
     events: () => [...log, ...app.events()],
   };
 }

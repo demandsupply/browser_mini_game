@@ -19,6 +19,7 @@ describe('test URL parameters (PIANO 2.2)', () => {
       level: 3,
       checkpoint: 'c2',
       lang: 'en',
+      hintFactor: null,
     });
   });
 
@@ -30,6 +31,7 @@ describe('test URL parameters (PIANO 2.2)', () => {
       level: null,
       checkpoint: null,
       lang: null,
+      hintFactor: null,
     });
   });
 
@@ -51,5 +53,14 @@ describe('test URL parameters (PIANO 2.2)', () => {
     expect(rest.get('manual')).toBe('1');
     expect(rest.get('seed')).toBe('7');
     expect(rest.get('scheda')).toBe('2');
+  });
+});
+
+describe('hintScale', () => {
+  it('accepts 0.01-1 only', () => {
+    expect(run('hintScale=0.01').options.hintFactor).toBe(0.01);
+    expect(run('hintScale=0').options.hintFactor).toBeNull();
+    expect(run('hintScale=2').options.hintFactor).toBeNull();
+    expect(run('hintScale=x').options.hintFactor).toBeNull();
   });
 });

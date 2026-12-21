@@ -322,3 +322,39 @@ input:focus-visible {
   font-size: 22px;
   padding: 4px 8px;
 }
+
+/* Marco's note (GDD 9.1): graph paper */
+.note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 560px;
+  box-sizing: border-box;
+  padding: 16px 24px 20px;
+  transform: translate(-50%, -50%);
+  background-color: #fdf6e3;
+  background-image:
+    repeating-linear-gradient(0deg, #c8d8e8 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, #c8d8e8 0 1px, transparent 1px 20px);
+  color: #333;
+  border: 2px solid #808080;
+  box-shadow: 4px 4px 0 #000;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.note[hidden] {
+  display: none;
+}
+.note-title {
+  font-size: 22px;
+  font-weight: bold;
+}
+.note-date {
+  margin-bottom: 10px;
+  text-align: right;
+}
+.note-text {
+  min-height: 140px;
+  margin-bottom: 14px;
+  white-space: pre-wrap;
+}

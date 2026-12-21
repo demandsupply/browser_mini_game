@@ -12,6 +12,10 @@ import { mountOverlays } from './dom/ui/overlays';
 import { el } from './dom/ui/dom';
 import { createBubbles } from './dom/ui/bubble';
 import { createDialogueUi } from './dom/ui/dialogue';
+import { createNoteOverlay, type NoteId } from './dom/ui/note';
+import { createHintScheduler, type HintStep } from './core/hints/scheduler';
+import { createConsoleMessages, type ConsoleMessages } from './console-api/messages';
+import { createPipApi } from './console-api/pip';
 import { createNameWindow } from './dom/ui/name';
 import type { TextKey } from './i18n/keys';
 import { createStepper } from './core/stepper';
@@ -39,6 +43,8 @@ export interface TestOptions {
   level: number | null;
   checkpoint: string | null;
   lang: Lang | null;
+  /** Multiplier of the hint times (test build only). */
+  hintFactor: number | null;
 }
 
 export interface App {
@@ -67,6 +73,15 @@ export interface App {
   advanceDialogue(): void;
   /** Shows a bubble above Pip. */
   showBubble(key: TextKey): void;
+  /** Starts the hint step of a level (GDD 7.3); `null` outside levels. Restarting the same step keeps its time. */
+  setHintStep(step: HintStep | null): void;
+  /** Key H: repeats the last unlocked hint, or says there is none. */
+  showLastHint(): void;
+  hints(): { step: string; unlocked: 0 | 1 | 2 | 3 };
+  /** Opens a note of Marco and records it as found (GDD 9.1). */
+  openNote(id: NoteId): void;
+  /** Console messages of the levels (GDD 9.2). */
+  readonly consoleMessages: ConsoleMessages;
   /**
    * Name window (GDD 8.1): saves the name (or the default one) and opens `l01.twist.10` / `l01.twist.10_skip`.
    */
@@ -152,12 +167,15 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const leader = createLeader({ bus: services.bus, clock: services.clock, lifecycle: services.lifecycle });
   const overlays = mountOverlays({ i18n, services, leader });
   overlays.setFramed(gs.screen() === 'iframe');
+  const consoleMessages = createConsoleMessages({ console: services.console, i18n });
   const halted = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden || leader.isPaused();
   /** Logical pause: panels, small window, hidden tab, dialogues and the name window (GDD 6.2). */
-  const paused = (): boolean => halted() || dialogue.isOpen() || nameWindow.isOpen();
+  const paused = (): boolean => halted() || dialogue.isOpen() || nameWindow.isOpen() || notes.isOpen();
   const textParams = (): { name: string } => ({ name: gs.save().name ?? i18n.t('ui.name.default') });
   const syncKeys = (): void => {
-    keys.setEnabled(!ui.isOpen() && !leader.isPaused() && !dialogue.isOpen() && !nameWindow.isOpen());
+    keys.setEnabled(
+      !ui.isOpen() && !leader.isPaused() && !dialogue.isOpen() && !nameWindow.isOpen() && !notes.isOpen(),
+    );
   };
   // The panel layer is emptied by the panel stack, so dialogues, bubbles and the name window have their own.
   const dialogueLayer = el('div', { class: 'stage-ui', testid: 'dialogue-layer' });
@@ -184,16 +202,59 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     },
   });
   const bubbles = createBubbles({ i18n, layer: dialogueLayer, params: textParams });
+  const hintBubbles = createBubbles({ i18n, layer: dialogueLayer, params: textParams, testid: 'hint' });
   const nameWindow = createNameWindow({ i18n, layer: dialogueLayer });
+  const notes = createNoteOverlay({
+    i18n,
+    layer: dialogueLayer,
+    sfx: (key) => {
+      director.sfx(key);
+    },
+    instant: test?.fast ?? false,
+    onClose: (id) => {
+      prevMask = 0;
+      eventLog.push(`note-close:${id}`);
+      syncKeys();
+    },
+  });
+  const hints = createHintScheduler({
+    fast: () => gs.save().settings.fastHints,
+    ...(test?.hintFactor != null ? { scale: test.hintFactor } : {}),
+  });
+  const pipAnchor = (): { x: number; y: number } => {
+    const p = room.current.pip();
+    return { x: (p.x + PHYSICS.hitboxW / 2) * zoom, y: p.y * zoom };
+  };
+  const sayHint = (key: TextKey): void => {
+    bubbles.hide();
+    hintBubbles.show(key, {}, pipAnchor, 'ui.hint.label');
+  };
+  const showLastHint = (): void => {
+    const last = hints.last();
+    if (last === null) {
+      bubbles.hide();
+      hintBubbles.show('ui.hint.none', {}, pipAnchor);
+    } else sayHint(last);
+  };
 
   function tick(): void {
     if (halted() && levelOpen()) return;
     simTicks++;
     if (levelOpen()) {
       bubbles.tick();
+      hintBubbles.tick();
+      if (notes.isOpen()) {
+        notes.tick();
+        return;
+      }
       if (dialogue.isOpen() || nameWindow.isOpen()) {
         dialogue.tick();
         return;
+      }
+      const unlocked = hints.tick(true);
+      if (unlocked !== null) {
+        eventLog.push(`hint:${unlocked}`);
+        sayHint(unlocked);
       }
       const mask = keys.mask() | simMask;
       room.current.tick(makeInput(mask, prevMask));
@@ -294,7 +355,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       if (current === 'pause') {
         ui.hide();
         chrome();
-      } else if (current === null && levelOpen() && !stage.isTooSmall() && !nameWindow.isOpen()) {
+      } else if (
+        current === null &&
+        levelOpen() &&
+        !stage.isTooSmall() &&
+        !nameWindow.isOpen() &&
+        !notes.isOpen()
+      ) {
         ui.show('pause');
         chrome();
       }
@@ -311,7 +378,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     director.play(musicFor(screen, gs.level()));
     if (screen === 'level') room.reset();
     dialogue.setLevel(screen === 'level' ? gs.level() : null);
-    if (screen !== 'level') bubbles.hide();
+    if (screen !== 'level') {
+      bubbles.hide();
+      hintBubbles.hide();
+      hints.start(null);
+    }
     chrome();
   };
 
@@ -335,6 +406,36 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     applyAudioSettings();
     ui.refresh();
   });
+
+  // H repeats the last unlocked hint (GDD 7.3), only while playing.
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyH' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (!levelOpen() || paused()) return;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    showLastHint();
+  });
+
+  // Console (GDD 7.6, 9.2): hidden commands and boot messages.
+  services.console.installGlobal(
+    'pip',
+    createPipApi({
+      messages: consoleMessages,
+      postGame: () => gs.screen() === 'post',
+      reset: () => {
+        store.reset();
+        services.nav.reload();
+      },
+      level8: () => null,
+    }),
+  );
+  if (gs.screen() === 'post') {
+    consoleMessages.once('console.post.marco');
+    consoleMessages.once('console.post.reset');
+  } else {
+    consoleMessages.once('console.boot.banner');
+    consoleMessages.once('console.boot.marco');
+  }
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -391,11 +492,19 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       dialogue.advance();
     },
     showBubble: (key) => {
-      bubbles.show(key, {}, () => {
-        const p = room.current.pip();
-        return { x: (p.x + PHYSICS.hitboxW / 2) * zoom, y: p.y * zoom };
-      });
+      bubbles.show(key, {}, pipAnchor);
     },
+    setHintStep: (step) => {
+      hints.start(step);
+    },
+    showLastHint,
+    hints: () => ({ step: hints.stepId(), unlocked: hints.unlocked() }),
+    openNote: (id) => {
+      if (gs.noteFound(id)) eventLog.push(`note:${id}`);
+      notes.open(id);
+      syncKeys();
+    },
+    consoleMessages,
     askName: () => {
       nameWindow.open((picked) => {
         const name = picked ?? i18n.t('ui.name.default');

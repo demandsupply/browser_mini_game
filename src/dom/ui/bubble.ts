@@ -6,7 +6,13 @@ import { el } from './dom';
 
 export interface Bubbles {
   /** Shows a bubble (replaces the current one). `anchor` gives Pip's head in layer px, or `null` for the top of the stage. */
-  show(key: TextKey, params?: TextParams, anchor?: () => { x: number; y: number } | null): void;
+  show(
+    key: TextKey,
+    params?: TextParams,
+    anchor?: () => { x: number; y: number } | null,
+    /** Optional label written before the text (hints: `ui.hint.label`). */
+    label?: TextKey,
+  ): void;
   /** One fixed tick: lifetime and position. */
   tick(): void;
   /** Key of the visible bubble, or `null`. */
@@ -15,9 +21,15 @@ export interface Bubbles {
   destroy(): void;
 }
 
-export function createBubbles(deps: { i18n: I18n; layer: HTMLElement; params(): TextParams }): Bubbles {
+export function createBubbles(deps: {
+  i18n: I18n;
+  layer: HTMLElement;
+  params(): TextParams;
+  /** `data-testid` of the bubble (default `bubble`; hints use `hint`). */
+  testid?: string;
+}): Bubbles {
   const { i18n, layer } = deps;
-  const node = el('div', { class: 'bubble', testid: 'bubble', role: 'status' });
+  const node = el('div', { class: 'bubble', testid: deps.testid ?? 'bubble', role: 'status' });
   node.hidden = true;
   layer.append(node);
 
@@ -25,11 +37,16 @@ export function createBubbles(deps: { i18n: I18n; layer: HTMLElement; params(): 
   let extra: TextParams = {};
   let anchor: (() => { x: number; y: number } | null) | undefined;
   let left = 0;
+  let label: TextKey | null = null;
 
+  const full = (k: TextKey): string => {
+    const body = i18n.t(k, { ...deps.params(), ...extra });
+    return label === null ? body : `${i18n.t(label)}: ${body}`;
+  };
   const draw = (): void => {
     node.hidden = key === null;
     if (key === null) return;
-    node.textContent = i18n.t(key, { ...deps.params(), ...extra });
+    node.textContent = full(key);
   };
   const place = (): void => {
     const p = anchor?.() ?? null;
@@ -47,13 +64,12 @@ export function createBubbles(deps: { i18n: I18n; layer: HTMLElement; params(): 
   const offLang = i18n.onLangChange(draw);
 
   return {
-    show(k, params = {}, a) {
+    show(k, params = {}, a, l) {
       key = k;
       extra = params;
       anchor = a;
-      left = Math.round(
-        BUBBLE.baseTicks + BUBBLE.perCharTicks * i18n.t(k, { ...deps.params(), ...params }).length,
-      );
+      label = l ?? null;
+      left = Math.round(BUBBLE.baseTicks + BUBBLE.perCharTicks * full(k).length);
       draw();
       place();
     },
