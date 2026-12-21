@@ -1,7 +1,7 @@
 {
   "versione": 1,
-  "fase": "F09B",
-  "passo": "chiusura",
+  "fase": "F10",
+  "passo": "inizio",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
@@ -10,7 +10,7 @@
   "giri_fase": 6,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "verifica-finale: verify:full verde",
+  "ultimo_esito": "chiusura: F09B unita in main, tag fase-F09B",
   "fasi_completate": [
     "F01",
     "F02",
@@ -22,7 +22,8 @@
     "F06B",
     "F07B",
     "F08",
-    "F09"
+    "F09",
+    "F09B"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -31,5 +32,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T03:47:20.683Z"
+  "aggiornato": "2026-12-21T03:47:37.953Z"
 }
