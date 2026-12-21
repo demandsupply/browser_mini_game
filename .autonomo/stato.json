@@ -1,16 +1,16 @@
 {
   "versione": 1,
-  "fase": "F14",
-  "passo": "chiusura",
+  "fase": "F15",
+  "passo": "inizio",
   "passo_rientro": null,
-  "ciclo_review": 1,
+  "ciclo_review": 0,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
   "giri_fase": 7,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "verifica-finale: verify:full verde",
+  "ultimo_esito": "chiusura: F14 squash-merged in main, tag fase-F14",
   "fasi_completate": [
     "F01",
     "F02",
@@ -27,7 +27,8 @@
     "F10",
     "F11",
     "F12",
-    "F13"
+    "F13",
+    "F14"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -36,5 +37,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T13:55:42.562Z"
+  "aggiornato": "2026-12-21T13:56:03.459Z"
 }
