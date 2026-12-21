@@ -1,6 +1,7 @@
 /** Test-only hooks. Imported by main.ts only in the test build. */
 import { Action } from '../core/input';
 import type { App, TestOptions } from '../app';
+import type { TextKey } from '../i18n/keys';
 import type { Services } from '../services/types';
 import { mountServicesDiag } from './diag-services';
 
@@ -109,14 +110,26 @@ export function attach(app: App): void {
     release(actions?: TestAction[]) {
       app.setSimulatedMask(actions ? app.simulatedMask() & ~maskOf(actions) : 0);
     },
-    dialogue: () => ({ key: null, open: false }),
+    dialogue: () => ({ key: app.dialogueKey(), open: app.dialogueKey() !== null }),
     advanceDialogue() {
-      // No dialogues before F09.
+      app.advanceDialogue();
     },
     skipDialogues() {
-      // No dialogues before F09.
+      for (let i = 0; i < 200 && app.dialogueKey() !== null; i++) app.advanceDialogue();
+    },
+    /** Test-only dialogue: two lines of the level 1 twist, then the name window (F09). */
+    openTestDialogue(withName: boolean) {
+      app.openDialogue(['l01.twist.01', 'l01.twist.02']);
+      if (withName)
+        app.whenDialogueEnds(() => {
+          app.askName();
+        });
+    },
+    /** Test-only: bubble above Pip. */
+    showBubble(key: string) {
+      app.showBubble(key as TextKey);
     },
     hints: () => ({ step: '', unlocked: 0 }),
-    events: () => [...log],
+    events: () => [...log, ...app.events()],
   };
 }

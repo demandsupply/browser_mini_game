@@ -40,6 +40,8 @@ export interface GameState {
   /** Photosensitivity warning confirmed; `reduce` turns "reduce glitches" on. */
   acknowledgePhoto(reduce: boolean): void;
   updateSettings(patch: Partial<Settings>): void;
+  /** Stores the player's name (GDD 8.1) and saves. */
+  setName(name: string): void;
   /** Starts from scratch keeping language, warning acknowledgement and settings (GDD 6.3). */
   newGame(seed: number, now: number): void;
   continueGame(): void;
@@ -116,6 +118,10 @@ export function createGameState(o: GameStateOptions): GameState {
         photosensitivityAck: true,
         settings: { ...save.settings, reduceGlitch: reduce || save.settings.reduceGlitch },
       };
+      persist();
+    },
+    setName(name) {
+      save = { ...save, name };
       persist();
     },
     updateSettings(patch) {

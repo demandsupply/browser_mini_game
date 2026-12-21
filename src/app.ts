@@ -1,6 +1,6 @@
 /** Composition root: services, save, game state, stage, DOM panels and Phaser, wired together. */
 import Phaser from 'phaser';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, SESSION, STAGE } from './config';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, SESSION, STAGE } from './config';
 import { makeInput } from './core/input';
 import { createRng } from './core/rng';
 import { createSaveStore } from './core/save/store';
@@ -9,6 +9,11 @@ import { createDirector, DEFAULT_AUDIO_SETTINGS, TITLE_VOLUME, type ThemeRequest
 import type { AudioEngine } from './audio/engine';
 import { themeForLevel } from './audio/logic/themes';
 import { mountOverlays } from './dom/ui/overlays';
+import { el } from './dom/ui/dom';
+import { createBubbles } from './dom/ui/bubble';
+import { createDialogueUi } from './dom/ui/dialogue';
+import { createNameWindow } from './dom/ui/name';
+import type { TextKey } from './i18n/keys';
 import { createStepper } from './core/stepper';
 import { createKeyReader } from './dom/keys';
 import { createUi, type PanelId, type Ui } from './dom/ui/ui';
@@ -52,6 +57,22 @@ export interface App {
   paused(): boolean;
   /** State of the tab election (GDD 7.4). */
   tabState(): string;
+  /** Opens a dialogue (or appends lines to the open one). */
+  openDialogue(keys: readonly TextKey[]): void;
+  /** Key of the line on screen, or `null`. */
+  dialogueKey(): TextKey | null;
+  /** Runs `fn` when no dialogue is open (now, if none is). */
+  whenDialogueEnds(fn: () => void): void;
+  /** Advance key press. */
+  advanceDialogue(): void;
+  /** Shows a bubble above Pip. */
+  showBubble(key: TextKey): void;
+  /**
+   * Name window (GDD 8.1): saves the name (or the default one) and opens `l01.twist.10` / `l01.twist.10_skip`.
+   */
+  askName(): void;
+  /** Log of dialogue and name events, for the test API. */
+  events(): string[];
   /** Audio state for the test API. */
   audio(): { state: AudioState; theme: string | null };
 }
@@ -105,6 +126,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     director.unlock();
   });
 
+  const zoom = STAGE.canvasWidth / LOGICAL_WIDTH;
   const stage = mountStage(root, services.viewport, i18n);
   mountLangButton(stage.headerTools, i18n);
 
@@ -123,17 +145,56 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   let titleFrame: TitleFrame = { looking: false, logoGlitch: false };
   let readyScene: string | null = null;
   let documentHidden = services.visibility.isHidden();
+  const eventLog: string[] = [];
+  const afterDialogue: (() => void)[] = [];
 
   const levelOpen = (): boolean => gs.screen() === 'level';
   const leader = createLeader({ bus: services.bus, clock: services.clock, lifecycle: services.lifecycle });
   const overlays = mountOverlays({ i18n, services, leader });
   overlays.setFramed(gs.screen() === 'iframe');
-  const paused = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden || leader.isPaused();
+  const halted = (): boolean => ui.isOpen() || stage.isTooSmall() || documentHidden || leader.isPaused();
+  /** Logical pause: panels, small window, hidden tab, dialogues and the name window (GDD 6.2). */
+  const paused = (): boolean => halted() || dialogue.isOpen() || nameWindow.isOpen();
+  const textParams = (): { name: string } => ({ name: gs.save().name ?? i18n.t('ui.name.default') });
+  const syncKeys = (): void => {
+    keys.setEnabled(!ui.isOpen() && !leader.isPaused() && !dialogue.isOpen() && !nameWindow.isOpen());
+  };
+  // The panel layer is emptied by the panel stack, so dialogues, bubbles and the name window have their own.
+  const dialogueLayer = el('div', { class: 'stage-ui', testid: 'dialogue-layer' });
+  stage.root.append(dialogueLayer);
+  const dialogue = createDialogueUi({
+    i18n,
+    layer: dialogueLayer,
+    params: textParams,
+    sfx: (key) => {
+      director.sfx(key);
+    },
+    blocked: () => ui.isOpen() || nameWindow.isOpen() || leader.isPaused() || stage.isTooSmall(),
+    instant: test?.fast ?? false,
+    onChange: (open, key) => {
+      eventLog.push(open && key ? `dialogue:${key}` : 'dialogue:end');
+      prevMask = 0;
+      syncKeys();
+      if (!open) {
+        const run = afterDialogue.splice(0);
+        run.forEach((fn) => {
+          fn();
+        });
+      }
+    },
+  });
+  const bubbles = createBubbles({ i18n, layer: dialogueLayer, params: textParams });
+  const nameWindow = createNameWindow({ i18n, layer: dialogueLayer });
 
   function tick(): void {
-    if (paused() && levelOpen()) return;
+    if (halted() && levelOpen()) return;
     simTicks++;
     if (levelOpen()) {
+      bubbles.tick();
+      if (dialogue.isOpen() || nameWindow.isOpen()) {
+        dialogue.tick();
+        return;
+      }
       const mask = keys.mask() | simMask;
       room.current.tick(makeInput(mask, prevMask));
       prevMask = mask;
@@ -226,14 +287,14 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       },
     },
     onChange: () => {
-      keys.setEnabled(!ui.isOpen() && !leader.isPaused());
+      syncKeys();
       chrome();
     },
     onEscape: (current) => {
       if (current === 'pause') {
         ui.hide();
         chrome();
-      } else if (current === null && levelOpen() && !stage.isTooSmall()) {
+      } else if (current === null && levelOpen() && !stage.isTooSmall() && !nameWindow.isOpen()) {
         ui.show('pause');
         chrome();
       }
@@ -249,6 +310,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     prevMask = 0;
     director.play(musicFor(screen, gs.level()));
     if (screen === 'level') room.reset();
+    dialogue.setLevel(screen === 'level' ? gs.level() : null);
+    if (screen !== 'level') bubbles.hide();
     chrome();
   };
 
@@ -295,9 +358,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     }
   });
   syncScreen();
-  leader.onChange(() => {
-    keys.setEnabled(!ui.isOpen() && !leader.isPaused());
-  });
+  leader.onChange(syncKeys);
   leader.start();
 
   return {
@@ -318,6 +379,34 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     paused,
     tabState: () => leader.state(),
     audio: () => ({ state: director.state(), theme: director.theme() }),
+    openDialogue: (k) => {
+      dialogue.open(k);
+    },
+    dialogueKey: () => dialogue.current(),
+    whenDialogueEnds: (fn) => {
+      if (dialogue.isOpen()) afterDialogue.push(fn);
+      else fn();
+    },
+    advanceDialogue: () => {
+      dialogue.advance();
+    },
+    showBubble: (key) => {
+      bubbles.show(key, {}, () => {
+        const p = room.current.pip();
+        return { x: (p.x + PHYSICS.hitboxW / 2) * zoom, y: p.y * zoom };
+      });
+    },
+    askName: () => {
+      nameWindow.open((picked) => {
+        const name = picked ?? i18n.t('ui.name.default');
+        gs.setName(name);
+        syncKeys();
+        eventLog.push('name');
+        dialogue.open([picked === null ? 'l01.twist.10_skip' : 'l01.twist.10']);
+      });
+      syncKeys();
+    },
+    events: () => [...eventLog],
   };
 }
 

@@ -1,7 +1,7 @@
 {
   "versione": 1,
   "fase": "F09",
-  "passo": "inizio",
+  "passo": "chiusura",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
@@ -10,7 +10,7 @@
   "giri_fase": 6,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: chiusura F08 (squash, tag fase-F08)",
+  "ultimo_esito": "orchestratore: verify:full verde in verifica-finale",
   "fasi_completate": [
     "F01",
     "F02",
@@ -30,5 +30,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-21T03:12:44.099Z"
+  "aggiornato": "2026-12-21T03:29:53.597Z"
 }

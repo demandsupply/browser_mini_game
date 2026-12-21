@@ -118,3 +118,36 @@ export const TEST_ROOM = { startCol: 2, startRow: 16, rows: 18, cols: 32 } as co
 
 /** Volume slider step, in percent. */
 export const VOLUME_STEP = 5;
+
+/** GDD 6.2: typewriter speed (characters per second) and sound interval (characters per blip) by speaker. */
+export const DIALOGUE_SPEED = {
+  pip: { cps: 40, blipEvery: 2 },
+  sistema: { cps: 40, blipEvery: 3 },
+  bullone: { cps: 28, blipEvery: 2 },
+  marco: { cps: 55, blipEvery: 1 },
+} as const;
+
+/** Speed used for speakers that are not in {@link DIALOGUE_SPEED} (UI, site, titles). */
+export const DIALOGUE_DEFAULT_SPEED = DIALOGUE_SPEED.sistema;
+
+/** GDD 6.2: dialogue box position in stage px; level 2 moves it to the top left. */
+export const DIALOGUE_BOX = {
+  bottom: { x: 64, y: 488, w: 896, h: 128 },
+  topLeft: { x: 24, y: 64, w: 512, h: 128 },
+  /** From this level on the box is dark (GDD 6). */
+  darkFromLevel: 8,
+  /** Level where the box sits at the top left. */
+  topLeftLevel: 2,
+} as const;
+
+/** GDD 6.2: speech bubble lifetime (ticks) and size. */
+export const BUBBLE = {
+  baseTicks: 4 * TICKS_PER_SECOND,
+  perCharTicks: 3.6,
+  maxLines: 2,
+  /** Vertical gap above Pip's head, stage px. */
+  gapAbove: 12,
+} as const;
+
+/** GDD 8.1: allowed player names, applied after `trim`. */
+export const NAME_RULE = { maxLength: 16, pattern: /^[\p{L}\p{N} '-]{1,16}$/u } as const;

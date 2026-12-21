@@ -244,3 +244,81 @@ input:focus-visible {
 .storage-warning[hidden] {
   display: none;
 }
+
+/* Dialogue box and bubble (GDD 6.2) */
+.dialogue {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  background: #c0c0c0;
+  color: #000;
+  border: 2px solid;
+  border-color: #fff #808080 #808080 #fff;
+  box-shadow: 2px 2px 0 #000;
+  font-size: 22px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.dialogue[hidden] {
+  display: none;
+}
+.dialogue-dark {
+  background: #0b0f14;
+  color: #d6deeb;
+  border-color: #3a4656 #1b2430 #1b2430 #3a4656;
+}
+.dialogue-speaker {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  background: #000080;
+  color: #fff;
+  font-size: 20px;
+}
+.dialogue-text {
+  white-space: pre-wrap;
+}
+.dialogue-arrow {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  font-size: 18px;
+  animation: dialogue-blink 1s steps(1, end) infinite;
+}
+@keyframes dialogue-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.bubble {
+  position: absolute;
+  max-width: 360px;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  background: #fff;
+  color: #000;
+  border: 2px solid #000;
+  font-size: 20px;
+  line-height: 1.1;
+  transform: translate(-50%, -100%);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bubble[hidden] {
+  display: none;
+}
+.bubble-top {
+  transform: translate(-50%, 0);
+}
+.name-dialog .name-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  font: inherit;
+  font-size: 22px;
+  padding: 4px 8px;
+}
