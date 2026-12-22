@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GLITCH_LEVELS, TICKS_PER_SECOND } from '../../config';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { GLITCH, GLITCH_LEVELS, TICKS_PER_SECOND } from '../../config';
 import { createRng } from '../rng';
 import { createGlitchDirector, type GlitchFrame } from './director';
 
@@ -137,5 +139,23 @@ describe('GlitchDirector', () => {
     const a = run(7, false, 9).slice(0, 3000);
     const b = run(7, false, 9).slice(0, 3000);
     expect(a).toEqual(b);
+  });
+});
+
+describe('intensity per level (GDD 4.3 table)', () => {
+  it('matches the table', () => {
+    const gdd = readFileSync(resolve(import.meta.dirname, '../../../docs/GDD.md'), 'utf8').split('\n');
+    const start = gdd.findIndex((l) => l.startsWith('Intensità per livello'));
+    expect(start).toBeGreaterThan(-1);
+    const seen: number[] = [];
+    for (let i = start + 3; i < gdd.length && (gdd[i] ?? '').startsWith('|'); i++) {
+      const m = /^\|\s*(\d+)\s*\|\s*(\d+,\d+)/.exec(gdd[i] ?? '');
+      if (!m?.[1] || !m[2]) continue;
+      const level = Number(m[1]);
+      seen.push(level);
+      expect(GLITCH_LEVELS[level]?.intensity, `level ${String(level)}`).toBe(Number(m[2].replace(',', '.')));
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(GLITCH.menuIntensity).toBe(0.02);
   });
 });

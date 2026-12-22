@@ -4,6 +4,7 @@ import { gridToRgba } from '../art/pixelart';
 import type { Rgba } from '../art/pixelart';
 import { proceduralTextures } from '../art/procedural';
 import { ALL_SPRITE_FRAMES } from '../art/sprites';
+import { PHASES, RECOLOURED_PHASES, isPhaseTexture, recolour } from '../art/palette';
 
 function addRgba(textures: Phaser.Textures.TextureManager, key: string, img: Rgba): void {
   if (textures.exists(key)) return;
@@ -17,7 +18,11 @@ function addRgba(textures: Phaser.Textures.TextureManager, key: string, img: Rgb
 export function allTextureImages(): Map<string, Rgba> {
   const out = new Map<string, Rgba>();
   for (const f of ALL_SPRITE_FRAMES) out.set(f.key, gridToRgba(f.rows, f.palette));
-  for (const [key, img] of Object.entries(proceduralTextures())) out.set(key, img);
+  for (const [key, img] of Object.entries(proceduralTextures())) {
+    out.set(key, img);
+    if (!isPhaseTexture(key)) continue;
+    for (const ph of RECOLOURED_PHASES) out.set(`${key}@${ph}`, recolour(img, PHASES[ph]));
+  }
   return out;
 }
 

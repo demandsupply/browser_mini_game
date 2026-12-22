@@ -197,3 +197,33 @@ describe('texture set', () => {
       expect(keys).toContain(k);
   });
 });
+
+describe('animation frame counts from GDD 3 tables', () => {
+  /** Rows `| \`name\` ... | N | ...` of the animation table that follows the first line containing `marker`. */
+  function counts(from: number): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (let i = from; i < gdd.length; i++) {
+      const m = /^\|\s*`(\w+)`[^|]*\|\s*(\d+)\s*\|/.exec(gdd[i] ?? '');
+      if (m?.[1] && m[2]) out[m[1]] = Number(m[2]);
+      else if (Object.keys(out).length > 0 && !(gdd[i] ?? '').startsWith('|')) break;
+    }
+    return out;
+  }
+  const tableAfter = (heading: string): number => gdd.findIndex((l) => l.startsWith(heading));
+  it('Pip and Re Bullone have the frames listed in the GDD', () => {
+    const pip = counts(gdd.findIndex((l) => l.startsWith('Animazioni (tutti i fotogrammi')));
+    expect(Object.keys(pip).length).toBeGreaterThanOrEqual(8);
+    for (const [n, c] of Object.entries(pip))
+      expect(ALL_ANIMS.find((a) => a.sprite === 'pip' && a.name === n)?.frames, n).toHaveLength(c);
+    const bStart = tableAfter('### 3.2');
+    const bul = counts(gdd.findIndex((l, i) => i > bStart && l.startsWith('| Animazione')));
+    expect(Object.keys(bul).length).toBeGreaterThanOrEqual(6);
+    // `bow` is a rotation of the sprite, not a drawn frame (GDD 3.2).
+    expect(BULLONE_BOW_ANGLES).toHaveLength(bul.bow ?? 0);
+    for (const [n, c] of Object.entries(bul).filter(([n]) => n !== 'bow'))
+      expect(ALL_ANIMS.find((a) => a.sprite === 'bullone' && a.name === n)?.frames, n).toHaveLength(c);
+  });
+  it('Blobbo walk has 2 frames', () => {
+    expect(ALL_ANIMS.find((a) => a.sprite === 'blobbo' && a.name === 'walk')?.frames).toHaveLength(2);
+  });
+});

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { phaseTextureKey } from '../art/palette';
 import {
   LEVEL1,
   LEVEL3,
@@ -176,6 +177,11 @@ export class LevelScene extends Phaser.Scene {
     this.bridge.sceneReady(LEVEL_SCENE_KEY);
   }
 
+  /** Texture key recoloured for the palette of the current level (GDD 4.2). */
+  private tk(key: string): string {
+    return phaseTextureKey(key, this.bridge.levelNumber());
+  }
+
   /** Builds the static part of the room (tiles, clouds, objects) once per level. */
   private build(view: LevelView | null): Built {
     const b: Built = {
@@ -204,7 +210,7 @@ export class LevelScene extends Phaser.Scene {
     if (!view) {
       const rows = Math.floor(LOGICAL_HEIGHT / TILE);
       for (let x = 0; x < LOGICAL_WIDTH; x += TILE) {
-        add(this.add.image(x, (rows - 1) * TILE, 'tile_ground_top').setOrigin(0, 0));
+        add(this.add.image(x, (rows - 1) * TILE, this.tk('tile_ground_top')).setOrigin(0, 0));
       }
       return b;
     }
@@ -226,7 +232,7 @@ export class LevelScene extends Phaser.Scene {
     for (let i = 0; i < 9; i++) {
       add(
         this.add
-          .image(30 + i * 130, 24 + ((i * 37) % 70), 'bg_cloud')
+          .image(30 + i * 130, 24 + ((i * 37) % 70), this.tk('bg_cloud'))
           .setOrigin(0, 0)
           .setScrollFactor(0.3, 1)
           .setDepth(-10)
@@ -254,9 +260,10 @@ export class LevelScene extends Phaser.Scene {
         if (b.l5 && this.buildLevel5Cell(b.l5, ch, col, row, add)) continue;
         if (b.l6 && this.buildLevel6Cell(b.l6, ch, col, row, add)) continue;
         if (b.l7 && this.buildLevel7Cell(b.l7, ch, col, row, add)) continue;
-        if (ch === '#') tile(map.at(col, row - 1) === '#' ? 'tile_ground_fill' : 'tile_ground_top');
-        else if (ch === '=') tile('tile_brick');
-        else if (b.l9 && ch === 'b') b.l9.bridge.push({ img: tile('tile_ground_top'), col });
+        if (ch === '#')
+          tile(map.at(col, row - 1) === '#' ? this.tk('tile_ground_fill') : this.tk('tile_ground_top'));
+        else if (ch === '=') tile(this.tk('tile_brick'));
+        else if (b.l9 && ch === 'b') b.l9.bridge.push({ img: tile(this.tk('tile_ground_top')), col });
         else if (tubes && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
         else if (level3 && ch === 'A') {
           add(this.add.rectangle(x, y, TILE, TILE, 0x000000, LEVEL3_NOOK_ALPHA).setOrigin(0, 0).setDepth(1));
@@ -282,8 +289,8 @@ export class LevelScene extends Phaser.Scene {
               .setOrigin(0, 0)
               .setDepth(1),
           );
-        } else if (ch === '?') b.blocks.set(`${String(col)},${String(row)}`, tile('tile_coinblock'));
-        else if (ch === '-') tile('tile_platform');
+        } else if (ch === '?') b.blocks.set(`${String(col)},${String(row)}`, tile(this.tk('tile_coinblock')));
+        else if (ch === '-') tile(this.tk('tile_platform'));
         else if (ch === 'o') {
           b.coins.set(
             `${String(col)},${String(row)}`,
@@ -458,7 +465,7 @@ export class LevelScene extends Phaser.Scene {
     switch (ch) {
       case 'x':
         l5.bricks[col - BRIDGE.col0] = add(
-          this.add.image(x, y, 'tile_crumbling').setOrigin(0, 0).setDepth(0),
+          this.add.image(x, y, this.tk('tile_crumbling')).setOrigin(0, 0).setDepth(0),
         );
         return true;
       case 'L':
@@ -677,7 +684,7 @@ export class LevelScene extends Phaser.Scene {
       }
       case 'b':
         l6.bridge.push({
-          img: add(this.add.image(x, y, 'tile_platform_shy').setOrigin(0, 0).setDepth(0)),
+          img: add(this.add.image(x, y, this.tk('tile_platform_shy')).setOrigin(0, 0).setDepth(0)),
           col,
         });
         return true;
@@ -746,12 +753,12 @@ export class LevelScene extends Phaser.Scene {
     const tile = (key: string): Phaser.GameObjects.TileSprite =>
       add(this.add.tileSprite(0, 0, TILE, TILE, key).setOrigin(0, 0).setDepth(0));
     const tiles = [
-      tile('tile_brick'),
-      tile('tile_brick'),
-      tile('tile_ground_top'),
-      tile('tile_ground_fill'),
-      tile('tile_ground_top'),
-      tile('tile_ground_fill'),
+      tile(this.tk('tile_brick')),
+      tile(this.tk('tile_brick')),
+      tile(this.tk('tile_ground_top')),
+      tile(this.tk('tile_ground_fill')),
+      tile(this.tk('tile_ground_top')),
+      tile(this.tk('tile_ground_fill')),
     ];
     b.l4 = {
       g: add(this.add.graphics().setDepth(2)),
@@ -941,7 +948,7 @@ export class LevelScene extends Phaser.Scene {
     this.drawLevel8(view, built, ticks);
     if (view.level9 && built.l9) drawLevel9(this, built.l9, view.level9, built.gate, ticks);
     for (const [id, img] of built.blocks) {
-      img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
+      img.setTexture(view.usedBlocks.has(id) ? this.tk('tile_coinblock_used') : this.tk('tile_coinblock'));
     }
     const live = new Set(view.coinCells.map((c) => `${String(c.col)},${String(c.row)}`));
     const frame = `obj_coin_${String(Math.floor(ticks / 7.5) % 4)}`;
