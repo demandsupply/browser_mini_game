@@ -1,7 +1,7 @@
 {
   "versione": 1,
-  "fase": "F28",
-  "passo": "chiusura",
+  "fase": "F29",
+  "passo": "inizio",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
@@ -10,7 +10,7 @@
   "giri_fase": 6,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: verify:full verde in verifica-finale F28",
+  "ultimo_esito": "orchestratore: chiusura F28 (squash, tag fase-F28)",
   "fasi_completate": [
     "F01",
     "F02",
@@ -44,7 +44,8 @@
     "F26",
     "F26B",
     "F27",
-    "F27B"
+    "F27B",
+    "F28"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -53,5 +54,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-22T07:12:30.064Z"
+  "aggiornato": "2026-12-22T07:13:00.632Z"
 }
