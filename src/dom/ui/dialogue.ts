@@ -31,6 +31,8 @@ export interface DialogueDeps {
   blocked(): boolean;
   /** `fast=1` in the test build: no typewriter. */
   instant?: boolean;
+  /** Head of Pip in layer px, or `null`: the box moves to the top when it would cover him. */
+  pipAnchor?(): { x: number; y: number } | null;
   /** The open state or the current line changed. */
   onChange(open: boolean, key: TextKey | null): void;
 }
@@ -67,11 +69,30 @@ export function createDialogueUi(deps: DialogueDeps): DialogueUi {
   layer.append(box);
 
   let lastKey: TextKey | null = null;
+  let level: number | null = null;
+
+  const layout = (): void => {
+    let r: { x: number; y: number; w: number; h: number } =
+      level === DIALOGUE_BOX.topLeftLevel ? DIALOGUE_BOX.topLeft : DIALOGUE_BOX.bottom;
+    if (level !== DIALOGUE_BOX.topLeftLevel) {
+      const a = deps.pipAnchor?.() ?? null;
+      // The layer starts below the 56 px header.
+      if (a !== null && a.y >= r.y - 56 - DIALOGUE_BOX.avoidMargin && a.y <= r.y - 56 + r.h) {
+        r = { ...r, y: DIALOGUE_BOX.topY };
+      }
+    }
+    box.style.left = `${String(r.x)}px`;
+    box.style.top = `${String(r.y - 56)}px`;
+    box.style.width = `${String(r.w)}px`;
+    box.style.height = `${String(r.h)}px`;
+    box.classList.toggle('dialogue-dark', level !== null && level >= DIALOGUE_BOX.darkFromLevel);
+  };
 
   const render = (): void => {
     const v = runner.view();
     box.hidden = v === null;
     if (v === null) return;
+    layout();
     const label = SPEAKER_LABEL[v.speaker];
     speaker.textContent = label === undefined ? '' : i18n.t(label);
     speaker.hidden = label === undefined;
@@ -130,15 +151,9 @@ export function createDialogueUi(deps: DialogueDeps): DialogueUi {
       render();
     },
     advance,
-    setLevel(level) {
-      const top = level === DIALOGUE_BOX.topLeftLevel;
-      const r = top ? DIALOGUE_BOX.topLeft : DIALOGUE_BOX.bottom;
-      // The layer starts below the 56 px header.
-      box.style.left = `${String(r.x)}px`;
-      box.style.top = `${String(r.y - 56)}px`;
-      box.style.width = `${String(r.w)}px`;
-      box.style.height = `${String(r.h)}px`;
-      box.classList.toggle('dialogue-dark', level !== null && level >= DIALOGUE_BOX.darkFromLevel);
+    setLevel(l) {
+      level = l;
+      layout();
     },
     destroy() {
       window.removeEventListener('keydown', onKeyDown);

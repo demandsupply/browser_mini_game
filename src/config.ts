@@ -134,6 +134,10 @@ export const DIALOGUE_DEFAULT_SPEED = DIALOGUE_SPEED.sistema;
 export const DIALOGUE_BOX = {
   bottom: { x: 64, y: 488, w: 896, h: 128 },
   topLeft: { x: 24, y: 64, w: 512, h: 128 },
+  /** Top y of the bottom box when it moves up so as not to cover Pip. */
+  topY: 64,
+  /** The box moves up when Pip's head is closer than this (stage px) above its top edge. */
+  avoidMargin: 40,
   /** From this level on the box is dark (GDD 6). */
   darkFromLevel: 8,
   /** Level where the box sits at the top left. */

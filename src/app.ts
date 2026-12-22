@@ -98,6 +98,8 @@ export interface TestOptions {
   lang: Lang | null;
   /** Multiplier of the hint times (test build only). */
   hintFactor: number | null;
+  /** `nofx=1`: no GlitchDirector effect on screen (colour sample screenshots, PIANO 4). */
+  noFx: boolean;
 }
 
 export interface App {
@@ -153,6 +155,23 @@ export interface App {
 
 const sceneFor = (screen: Screen): string =>
   screen === 'level' ? LEVEL_SCENE_KEY : screen === 'post' ? POST_SCENE_KEY : TITLE_SCENE_KEY;
+
+/** Frame with every visual effect off (test option `nofx`); the frame crack is kept. */
+function withoutEffects(f: GlitchFrame): GlitchFrame {
+  return {
+    ...f,
+    jitterX: 0,
+    chroma: 0,
+    bleed: { sat: 1, hue: 0 },
+    scanline: null,
+    blocks: [],
+    quantize: null,
+    vignette: 0,
+    flash: null,
+    ghostTrail: false,
+    started: [],
+  };
+}
 
 export function startApp(deps: { services: Services; test: TestOptions | null; audio: AudioEngine }): App {
   const { services, test } = deps;
@@ -452,6 +471,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     },
     blocked: () => ui.isOpen() || nameWindow.isOpen() || leader.isPaused() || stage.isTooSmall(),
     instant: test?.fast ?? false,
+    pipAnchor: () => (room.current.where() === 'canvas' ? pipAnchor() : null),
     onChange: (open, key) => {
       eventLog.push(open && key ? `dialogue:${key}` : 'dialogue:end');
       prevMask = 0;
@@ -944,7 +964,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     room: () => room.current,
     levelNumber: () => (levelOpen() ? (gs.level() ?? 0) : 0),
     levelTicks: () => levelTicks,
-    glitch: () => glitchFrame,
+    glitch: () => (test?.noFx ? withoutEffects(glitchFrame) : glitchFrame),
     reduceGlitch: () => gs.save().settings.reduceGlitch,
     sceneReady(key) {
       readyScene = key;

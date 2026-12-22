@@ -1,0 +1,15 @@
+{
+  "_comment": "One background sample per level, read on the -nofx screenshot of the canvas (1280 x 720, viewport 1280 x 800, seed=1, manual=1, 30 ticks). `palette` is the background of GDD 4.2; `measured` is what the screenshot showed when the file was written.",
+  "samples": [
+    { "name": "l1-base", "level": 1, "x": 500, "y": 220, "palette": "#6ec6ff", "measured": "#6ec6ff" },
+    { "name": "l2-base", "level": 2, "x": 500, "y": 220, "palette": "#7fb8d9", "measured": "#7fb8d9" },
+    { "name": "l3-base", "level": 3, "x": 500, "y": 220, "palette": "#7fb8d9", "measured": "#7fb8d9" },
+    { "name": "l4-base", "level": 4, "x": 500, "y": 220, "palette": "#7fb8d9", "measured": "#7fb8d9" },
+    { "name": "l5-base", "level": 5, "x": 500, "y": 220, "palette": "#4a4e69", "measured": "#4a4e69" },
+    { "name": "l6-base", "level": 6, "x": 500, "y": 220, "palette": "#4a4e69", "measured": "#4a4e69" },
+    { "name": "l7-base", "level": 7, "x": 500, "y": 220, "palette": "#4a4e69", "measured": "#4a4e69" },
+    { "name": "l8-base", "level": 8, "x": 500, "y": 220, "palette": "#0b0f14", "measured": "#0b0f14" },
+    { "name": "l9-base", "level": 9, "x": 500, "y": 220, "palette": "#1a0f14", "measured": "#1a0f14" },
+    { "name": "l10-base", "level": 10, "x": 500, "y": 220, "palette": "#f4f1ea", "measured": "#f4f1ea" }
+  ]
+}

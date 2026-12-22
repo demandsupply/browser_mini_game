@@ -56,6 +56,7 @@ export function readTestOptions(services: Services): TestOptions {
     checkpoint: params.get('checkpoint'),
     lang: lang === 'it' || lang === 'en' ? lang : null,
     hintFactor: factor,
+    noFx: params.get('nofx') === '1',
   };
   if (params.has('level') || params.has('checkpoint')) {
     params.delete('level');

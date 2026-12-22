@@ -17,6 +17,7 @@ const steps = [
   { name: 'shell', cmd: 'npm', args: ['run', 'check:sh'] },
   { name: 'unit', cmd: 'npm', args: ['run', 'test:unit'] },
   { name: 'i18n', cmd: 'npm', args: ['run', 'check:i18n'] },
+  { name: 'screenshots', cmd: 'node', args: ['scripts/screenshots.mjs', '--check'] },
   { name: 'build', cmd: 'npm', args: ['run', 'build'] },
   { name: 'check-prod', cmd: 'npm', args: ['run', 'check:prod'] },
   { name: 'check-bundle', cmd: 'npm', args: ['run', 'check:bundle'] },

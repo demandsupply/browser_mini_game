@@ -53,8 +53,13 @@ export function createBubbles(deps: {
   const place = (): void => {
     const p = anchor?.() ?? null;
     if (p) {
-      node.style.left = `${String(Math.round(p.x))}px`;
-      node.style.top = `${String(Math.round(p.y - BUBBLE.gapAbove))}px`;
+      // Clamp inside the layer so the bubble is never cut by the canvas edge.
+      const w = node.offsetWidth;
+      const h = node.offsetHeight;
+      const x = layer.clientWidth > 0 ? Math.min(Math.max(p.x, w / 2), layer.clientWidth - w / 2) : p.x;
+      const y = Math.max(p.y - BUBBLE.gapAbove, h);
+      node.style.left = `${String(Math.round(x))}px`;
+      node.style.top = `${String(Math.round(y))}px`;
       node.classList.remove('bubble-top');
     } else {
       node.style.left = '50%';

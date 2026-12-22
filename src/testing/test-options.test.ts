@@ -20,6 +20,7 @@ describe('test URL parameters (PIANO 2.2)', () => {
       checkpoint: 'c2',
       lang: 'en',
       hintFactor: null,
+      noFx: false,
     });
   });
 
@@ -32,6 +33,7 @@ describe('test URL parameters (PIANO 2.2)', () => {
       checkpoint: null,
       lang: null,
       hintFactor: null,
+      noFx: false,
     });
   });
 
@@ -58,6 +60,7 @@ describe('test URL parameters (PIANO 2.2)', () => {
 
 describe('hintScale', () => {
   it('accepts 0.01-1 only', () => {
+    expect(run('nofx=1').options.noFx).toBe(true);
     expect(run('hintScale=0.01').options.hintFactor).toBe(0.01);
     expect(run('hintScale=0').options.hintFactor).toBeNull();
     expect(run('hintScale=2').options.hintFactor).toBeNull();
