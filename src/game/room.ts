@@ -31,6 +31,8 @@ export type LevelEvent =
   | { readonly t: 'note'; readonly id: 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' }
   /** Level 5: the page must be reloaded (`real`) or the reload is simulated (`simulated`, GDD 8.5 fallback). */
   | { readonly t: 'reload'; readonly mode: 'real' | 'simulated' }
+  /** Level 10: the ending is armed (GDD 8.10). */
+  | { readonly t: 'arm' }
   | { readonly t: 'complete' }
   /** Saves progress: `checkpoint` may be `null` (level start) and `levelState` is level specific. */
   | {
@@ -69,6 +71,7 @@ export type LevelEvent =
         | 'lever'
         | 'reset'
         | 'throne'
+        | 'close'
         | null;
     };
 
@@ -93,7 +96,7 @@ export interface LevelView {
   /** Vertical scroll in px (level 8 only; 0 when absent). */
   readonly cameraY?: number;
   readonly coins: number;
-  readonly pose: 'normal' | 'look';
+  readonly pose: 'normal' | 'look' | 'wave';
   /** Ticks since `l01.clear` appeared, or `null` while the cartel is not on screen. */
   readonly clearTicks: number | null;
   /** Pip is not drawn while dead (the respawn is pending). */
@@ -118,6 +121,8 @@ export interface LevelView {
   readonly level8?: Level8View | null;
   /** Extra drawing data of level 9, absent elsewhere. */
   readonly level9?: Level9View | null;
+  /** Extra drawing data of level 10, absent elsewhere. */
+  readonly level10?: { readonly floorY: number } | null;
 }
 
 /** What the scene draws for level 9 (GDD 8.9). */

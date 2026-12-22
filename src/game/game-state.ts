@@ -54,6 +54,8 @@ export interface GameState {
   addDeath(): void;
   /** Moves on to the next level without a loading screen (GDD 8.1): fresh checkpoint and level state. */
   advanceLevel(next: number): void;
+  /** Level 10: arms the ending in a single write (GDD 8.10). */
+  armEnding(): void;
   /** Counts a page load of level 5 (GDD 8.5: every load there increments `stats.reloads`). */
   countReload(): void;
   /** Starts from scratch keeping language, warning acknowledgement and settings (GDD 6.3). */
@@ -71,7 +73,7 @@ function copyGhost(g: GhostRecording): GhostRecording {
 /** True when the save holds a game in progress (GDD 6.3 "Continua"). */
 export function saveHasProgress(save: SaveV1): boolean {
   return (
-    save.ending === 'none' &&
+    save.ending !== 'done' &&
     (save.level > 1 ||
       save.checkpoint !== null ||
       save.name !== null ||
@@ -87,8 +89,17 @@ export function initialScreen(o: GameStateOptions): Screen {
   if (o.status !== 'ok') return 'lang';
   if (!o.save.photosensitivityAck) return 'photo';
   if (o.save.ending === 'done') return 'post';
+  if (o.save.ending === 'armed') return 'level';
   if (o.navType === 'reload' && saveHasProgress(o.save)) return 'level';
   return 'title';
+}
+
+/** The tab was closed after the ending was armed: the game is finished (GDD 8.10). Call once, before `createGameState`. */
+export function applyClosedEnding(store: SaveStore, save: SaveV1): SaveV1 {
+  const done: SaveV1 = { ...save, ending: 'done' };
+  store.write(done);
+  store.incrementCompletions();
+  return done;
 }
 
 export function createGameState(o: GameStateOptions): GameState {
@@ -156,6 +167,10 @@ export function createGameState(o: GameStateOptions): GameState {
       save = { ...save, stats: { ...save.stats, deaths: save.stats.deaths + 1 } };
       persist();
     },
+    armEnding() {
+      save = { ...save, checkpoint: 'armed', levelState: { entered: true, talk: true }, ending: 'armed' };
+      persist();
+    },
     countReload() {
       save = { ...save, stats: { ...save.stats, reloads: save.stats.reloads + 1 } };
       persist();
@@ -201,6 +216,7 @@ export function createGameState(o: GameStateOptions): GameState {
         level: Math.min(Math.max(target, 1), 10) as LevelId,
         checkpoint,
         levelState: { entered: true },
+        ending: target === 10 && checkpoint === 'armed' ? 'armed' : 'none',
       };
       persist();
       go('level', target);

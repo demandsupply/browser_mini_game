@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { Raster, gridToRgba, hexToRgb, placeOnCanvas, scaleNearest, silhouettePalette } from './pixelart';
+import {
+  Raster,
+  desaturate,
+  gridToRgba,
+  hexToRgb,
+  placeOnCanvas,
+  scaleNearest,
+  silhouettePalette,
+} from './pixelart';
 
 /** jsdom has no canvas: a tiny fake context records putImageData. */
 function fakeCanvasPixels(img: { width: number; height: number; data: Uint8ClampedArray }): number[][] {
@@ -59,5 +67,12 @@ describe('helpers', () => {
     expect(a(0, 0)).toBe(255);
     expect(a(0, 3)).toBe(0);
     expect(r.toRgba().width).toBe(4);
+  });
+});
+
+describe('desaturate', () => {
+  it('mixes with the luminance and keeps greys', () => {
+    expect(desaturate({ a: '#ff0000', g: '#808080' }, 0.3)).toEqual({ a: '#c91717', g: '#808080' });
+    expect(desaturate({ a: '#ff0000' }, 0)).toEqual({ a: '#ff0000' });
   });
 });

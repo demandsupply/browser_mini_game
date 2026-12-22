@@ -5,6 +5,7 @@ import {
   LEVEL4,
   LEVEL5,
   LEVEL7,
+  LEVEL10,
   LEVEL8,
   LEVEL_SKY,
   LOGICAL_HEIGHT,
@@ -40,16 +41,18 @@ export const LEVEL_SCENE_KEY = 'Level';
 export function pipFrameKey(
   pip: PipState,
   ticks: number,
-  pose: 'normal' | 'look' = 'normal',
+  pose: 'normal' | 'look' | 'wave' = 'normal',
   hurt = false,
+  prefix = 'pip',
 ): string {
   const moving = Math.abs(pip.vx) > 5;
-  if (hurt) return 'pip_hurt_0';
-  if (pose === 'look') return `pip_look_${String(Math.floor(ticks / 15) % 2)}`;
-  if (!pip.grounded) return pip.vy < 0 ? 'pip_jump_0' : 'pip_fall_0';
+  if (hurt) return `${prefix}_hurt_0`;
+  if (pose === 'look') return `${prefix}_look_${String(Math.floor(ticks / 15) % 2)}`;
+  if (pose === 'wave') return `${prefix}_wave_${String(Math.floor(ticks / 20) % 2)}`;
+  if (!pip.grounded) return pip.vy < 0 ? `${prefix}_jump_0` : `${prefix}_fall_0`;
   return moving
-    ? `pip_walk_${String(Math.floor(ticks / 6) % 4)}`
-    : `pip_idle_${String(Math.floor(ticks / 30) % 2)}`;
+    ? `${prefix}_walk_${String(Math.floor(ticks / 6) % 4)}`
+    : `${prefix}_idle_${String(Math.floor(ticks / 30) % 2)}`;
 }
 
 const SKY = LEVEL_SKY[1] ?? 0x6ec6ff;
@@ -210,6 +213,16 @@ export class LevelScene extends Phaser.Scene {
       return b;
     }
     const map = view.map;
+    if (view.level10) {
+      // White room: no clouds, only the floor line (GDD 8.10).
+      add(
+        this.add
+          .rectangle(0, LEVEL10.floorY, LOGICAL_WIDTH, 2, LEVEL10.floorColour)
+          .setOrigin(0, 0)
+          .setDepth(0),
+      );
+      return b;
+    }
     for (let i = 0; i < 9; i++) {
       add(
         this.add
@@ -902,6 +915,7 @@ export class LevelScene extends Phaser.Scene {
         ticks,
         view?.pose ?? 'normal',
         (view?.dead ?? false) || (view?.level9?.pipHurt ?? 0) > 0,
+        view?.level10 ? 'pipf' : 'pip',
       ),
     );
     this.pip.setVisible(view?.pipInCanvas ?? true);

@@ -306,6 +306,7 @@ export const LEVEL_SKY: Readonly<Record<number, number>> = {
   7: 0x4a4e69,
   8: 0x0b0f14,
   9: 0x1a0f14,
+  10: 0xf4f1ea,
 };
 
 /** GDD 8.2: level 2 numbers (ticks unless noted; positions in stage px). */
@@ -635,4 +636,30 @@ export const LEVEL9 = {
     /** Line `const KING_MUST_WIN = true;`: left, top, width (27 chars x 8 px) and height in px. */
     line: { x: 160, y: 144, w: 216, h: 16 },
   },
+} as const;
+
+/** GDD 8.10: level 10, "Esci". Ticks unless noted; px of the stage. */
+export const LEVEL10 = {
+  /** Closing detection: `nav` (navigation type) or the GDD fallbacks `session` and `lastHide`. */
+  detection: 'nav' as 'nav' | 'session' | 'lastHide',
+  /** `lastHide` mode: a load within this window of the last hide counts as a reload. */
+  reloadWindowMs: 3000,
+  /** Pip starts above P and falls. */
+  spawnY: -32,
+  /** Pause between landing and the dialogue. */
+  talkDelayTicks: 60,
+  /** Pip waves for 4 s after the armed line. */
+  waveTicks: 240,
+  /** A waiting line every 45 s of visible tab. */
+  waitEveryTicks: 2700,
+  faviconBlinkMs: 1000,
+  /** Music fade at the arming (s). */
+  musicFadeS: 6,
+  /** Invisible walls: the left one ends at x = 32, the right one starts at x = 480. */
+  wallLeft: 32,
+  wallRight: 480,
+  wallTop: -256,
+  floorY: 240,
+  floorColour: 0xc8c3b8,
+  pipDesaturate: 0.3,
 } as const;

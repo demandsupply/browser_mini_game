@@ -6,6 +6,7 @@ import {
   LEVEL2,
   LEVEL3,
   LEVEL4,
+  LEVEL10,
   LEVEL5,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -35,7 +36,7 @@ import { createKeyReader } from './dom/keys';
 import { createUi, type PanelId, type Ui } from './dom/ui/ui';
 import { mountLangButton } from './dom/ui/lang-button';
 import { mountStage, type Stage } from './dom/stage';
-import { createGameState, type GameState, type Screen } from './game/game-state';
+import { applyClosedEnding, createGameState, type GameState, type Screen } from './game/game-state';
 import { createLevel1 } from './game/levels/l01/logic';
 import { L02_HINTS } from './game/levels/l02/data';
 import { createLevel2 } from './game/levels/l02/logic';
@@ -49,6 +50,9 @@ import { L07_HINTS } from './game/levels/l07/data';
 import { L08_HINTS } from './game/levels/l08/data';
 import { L09_HINTS } from './game/levels/l09/data';
 import { createLevel9 } from './game/levels/l09/logic';
+import { L10_HINTS } from './game/levels/l10/data';
+import { createLevel10 } from './game/levels/l10/logic';
+import { decideEnding } from './core/ending/detect';
 import { createLevel5 } from './game/levels/l05/logic';
 import { createLevel6 } from './game/levels/l06/logic';
 import { createLevel7 } from './game/levels/l07/logic';
@@ -151,6 +155,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const root = document.querySelector<HTMLElement>('#stage');
   if (!root) throw new Error('missing #stage');
 
+  // The session key must be read before it is written (GDD 8.10: closing detection).
+  const sessionPresent = services.session.get(SESSION.key) !== null;
   services.session.set(SESSION.key, '1');
   const store = createSaveStore(services.local);
   const query = services.nav.params();
@@ -165,6 +171,25 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const now = services.clock.now();
   const seed = (test?.seed ?? now) >>> 0;
   const loaded = store.load(seed, now);
+  if (loaded.status === 'ok' && test?.level == null) {
+    const lastHide = Number(services.local.get(SESSION.lastHideKey));
+    const verdict = decideEnding({
+      ending: loaded.save.ending,
+      navType: services.nav.navType(),
+      sessionPresent,
+      mode: LEVEL10.detection,
+      lastHide:
+        services.local.get(SESSION.lastHideKey) === null || !Number.isFinite(lastHide) ? null : lastHide,
+      now,
+      reloadWindowMs: LEVEL10.reloadWindowMs,
+    });
+    if (verdict === 'closed') loaded.save = applyClosedEnding(store, loaded.save);
+  }
+  if (LEVEL10.detection === 'lastHide') {
+    services.lifecycle.onPageHide(() => {
+      if (gs.save().ending === 'armed') services.local.set(SESSION.lastHideKey, String(services.clock.now()));
+    });
+  }
 
   const suggested: Lang = services.nav.language().toLowerCase().startsWith('it') ? 'it' : 'en';
   const gs = createGameState({
@@ -308,6 +333,9 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         },
       });
     }
+    if (gs.level() === 10) {
+      return createLevel10({ checkpoint: save.checkpoint, levelState: save.levelState, start: levelStart });
+    }
     return createTestRoom();
   });
   const glitchDirector = createGlitchDirector({
@@ -337,6 +365,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   let documentHidden = services.visibility.isHidden();
   const eventLog: string[] = [];
   const afterDialogue: (() => void)[] = [];
+  /** Level 10: a waiting line held back while a hint bubble is visible. */
+  let pendingWait: TextKey | null = null;
 
   const levelOpen = (): boolean => gs.screen() === 'level';
   const leader = createLeader({ bus: services.bus, clock: services.clock, lifecycle: services.lifecycle });
@@ -572,12 +602,23 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           eventLog.push(`save:${e.checkpoint ?? 'null'}`);
           break;
         case 'say':
+          if (e.key.startsWith('l10.wait.') && hintBubbles.current() !== null) {
+            // A hint is on screen: the waiting line comes right after it (queue of 1).
+            pendingWait = e.key;
+            break;
+          }
           bubbles.show(e.key, {}, pipAnchor);
           eventLog.push(`bubble:${e.key}`);
           break;
         case 'hint-step':
           hints.start(e.id === null ? null : hintStep(e.id, gs.level()));
           if (e.id === null) hintBubbles.hide();
+          break;
+        case 'arm':
+          gs.armEnding();
+          director.fadeOut(LEVEL10.musicFadeS);
+          eventLog.push('arm');
+          chrome();
           break;
         case 'reload':
           eventLog.push(`reload:${e.mode}`);
@@ -659,6 +700,9 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   let lastWindow: string | null = null;
   let mirrorForced = false;
   let faviconKind: FaviconKind | null = null;
+  let byeBlink = false;
+  /** Level 10 with the ending armed (GDD 8.10). */
+  const endingArmed = (): boolean => levelOpen() && gs.level() === 10 && gs.save().ending === 'armed';
   /** The browser trims and collapses the white space of the title. */
   const normTitle = (text: string): string => text.trim().replace(/\s+/g, ' ');
   const titleActive = (): boolean => levelOpen() && room.current.titleView()?.scroll === true;
@@ -698,15 +742,20 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   function updateFavicon(): void {
     const lvl = gs.level() ?? 1;
     const face = levelOpen() && (lvl >= 4 || room.current.titleView()?.face === true);
+    // Level 10 armed: the face blinks every second on the wall clock (GDD 8.10).
     const kind: FaviconKind = !face
       ? 'coin'
-      : Math.floor(simTicks / LEVEL3.faviconBlinkTicks) % 2 === 1
+      : (endingArmed() ? byeBlink : Math.floor(simTicks / LEVEL3.faviconBlinkTicks) % 2 === 1)
         ? 'face-closed'
         : 'face';
     if (kind === faviconKind) return;
     faviconKind = kind;
     services.favicon.set(faviconCanvas(kind));
   }
+  services.clock.every(LEVEL10.faviconBlinkMs, () => {
+    byeBlink = !byeBlink;
+    if (endingArmed()) updateFavicon();
+  });
   // Hidden tab: the browser throttles the timers, so the title keeps scrolling from the clock.
   services.clock.every(LEVEL3.titleStepMs, () => {
     if (!titleOn || !documentHidden) return;
@@ -836,6 +885,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     if (levelOpen()) {
       bubbles.tick();
       hintBubbles.tick();
+      if (pendingWait !== null && hintBubbles.current() === null) {
+        bubbles.show(pendingWait, {}, pipAnchor);
+        eventLog.push(`bubble:${pendingWait}`);
+        pendingWait = null;
+      }
       if (notes.isOpen()) {
         notes.tick();
         return;
@@ -881,11 +935,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const chrome = (): void => {
     const lvl = gs.level();
     const text =
-      gs.screen() === 'level'
-        ? ui.current() === 'pause'
-          ? i18n.t('titolo.paused')
-          : i18n.t('titolo.level', { n: Math.max(lvl ?? 1, 1) })
-        : i18n.t('titolo.menu');
+      gs.screen() === 'level' && endingArmed()
+        ? i18n.t('titolo.l10.bye', textParams())
+        : gs.screen() === 'level'
+          ? ui.current() === 'pause'
+            ? i18n.t('titolo.paused')
+            : i18n.t('titolo.level', { n: Math.max(lvl ?? 1, 1) })
+          : i18n.t('titolo.menu');
     services.title.set(titleOn && lastWindow !== null ? lastWindow : text);
     updateFavicon();
   };
@@ -979,7 +1035,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     director.play(
       screen === 'level' && gs.level() === 1 && gs.save().checkpoint === LEVEL1.flagCheckpointId
         ? null
-        : musicFor(screen, gs.level()),
+        : musicFor(screen, gs.level(), gs.save().ending === 'armed'),
     );
     freeOn = screen === 'level' && gs.level() === 4;
     stage.setFreeWidth(freeOn);
@@ -1210,9 +1266,11 @@ function hintStep(
     | 'wall'
     | 'lever'
     | 'reset'
-    | 'throne',
+    | 'throne'
+    | 'close',
   level: number | null,
 ): HintStep {
+  if (id === 'close') return L10_HINTS.close;
   if (
     id === 'dodge' ||
     id === 'wall' ||
@@ -1232,8 +1290,10 @@ function hintStep(
 }
 
 /** Music of each screen (GDD 5.4): T1 quiet on the title, one theme per group of levels, silence afterwards. */
-function musicFor(screen: Screen, level: number | null): ThemeRequest | null {
+function musicFor(screen: Screen, level: number | null, armed = false): ThemeRequest | null {
   if (screen === 'level') {
+    // Level 10 with the ending armed: the music has faded out and must not come back (GDD 5.4).
+    if (level === 10 && armed) return null;
     const n = Math.max(level ?? 1, 1);
     return { id: themeForLevel(n), level: n };
   }

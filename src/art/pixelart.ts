@@ -50,6 +50,21 @@ export function silhouettePalette(palette: Palette, colour: string): Palette {
   return Object.fromEntries(Object.keys(palette).map((k) => [k, colour]));
 }
 
+/** Mixes every colour with its luminance by `k` (0 = unchanged, 1 = grey): `c' = c + k (Y - c)`, `Y = 0.299R + 0.587G + 0.114B`. */
+export function desaturate(palette: Palette, k: number): Palette {
+  const hex = (n: number): string =>
+    Math.round(Math.min(255, Math.max(0, n)))
+      .toString(16)
+      .padStart(2, '0');
+  return Object.fromEntries(
+    Object.entries(palette).map(([key, colour]) => {
+      const [r, g, b] = hexToRgb(colour);
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      return [key, `#${hex(r + k * (y - r))}${hex(g + k * (y - g))}${hex(b + k * (y - b))}`];
+    }),
+  );
+}
+
 /** Copies `src` onto a new transparent canvas of the given size at an offset. */
 export function placeOnCanvas(src: Rgba, width: number, height: number, ox: number, oy: number): Rgba {
   const out = createRgba(width, height);

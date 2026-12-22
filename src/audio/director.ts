@@ -40,6 +40,8 @@ export interface Director {
   unlock(): void;
   play(req: ThemeRequest | null): void;
   stop(): void;
+  /** Fades the music out in `seconds` (the sound effects stay), then silences it and restores the volume (GDD 5.4, 8.10). */
+  fadeOut(seconds: number): void;
   settings(s: AudioSettings): void;
   setHidden(hidden: boolean): void;
   sfx(key: SfxKey): void;
@@ -58,6 +60,13 @@ export function createDirector(deps: { engine: AudioEngine; clock: ClockService;
   let muted = false;
   let hidden = false;
   let fade = MUTE_FADE_S;
+  let musicVolume: number = AUDIO_DEFAULTS.music;
+  let cancelFade: (() => void) | null = null;
+  const endFade = (): void => {
+    cancelFade?.();
+    cancelFade = null;
+    engine.setMusicVolume(musicVolume);
+  };
 
   const applyMaster = (): void => {
     engine.setMaster(muted || hidden ? 0 : 1, fade);
@@ -98,8 +107,25 @@ export function createDirector(deps: { engine: AudioEngine; clock: ClockService;
     },
     play(req) {
       if (JSON.stringify(req) === JSON.stringify(desired)) return;
+      if (cancelFade) endFade();
       desired = req;
       sync();
+    },
+    fadeOut(seconds) {
+      if (cancelFade) endFade();
+      const steps = Math.max(1, Math.round((seconds * 1000) / PUMP_MS));
+      let n = 0;
+      const stop = clock.every(PUMP_MS, () => {
+        n++;
+        if (n >= steps) {
+          desired = null;
+          running = null;
+          endFade();
+          return;
+        }
+        engine.setMusicVolume(musicVolume * (1 - n / steps));
+      });
+      cancelFade = stop;
     },
     stop() {
       desired = null;
@@ -108,7 +134,8 @@ export function createDirector(deps: { engine: AudioEngine; clock: ClockService;
     settings(s) {
       muted = s.muted;
       fade = MUTE_FADE_S;
-      engine.setMusicVolume(s.music);
+      musicVolume = s.music;
+      if (!cancelFade) engine.setMusicVolume(s.music);
       engine.setSfxVolume(s.sfx);
       applyMaster();
     },
@@ -129,6 +156,7 @@ export function createDirector(deps: { engine: AudioEngine; clock: ClockService;
     state: () => engine.state(),
     destroy() {
       stopTimer();
+      cancelFade?.();
       running = null;
       desired = null;
     },

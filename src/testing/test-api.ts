@@ -130,6 +130,10 @@ export function attach(app: App): void {
     advanceDialogue() {
       app.advanceDialogue();
     },
+    /** Test-only: sets the player's name (the `?level` jump creates `Tester`). */
+    setName(name: string) {
+      gs.setName(name);
+    },
     skipDialogues() {
       for (let i = 0; i < 200 && app.dialogueKey() !== null; i++) app.advanceDialogue();
     },

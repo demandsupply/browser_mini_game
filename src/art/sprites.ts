@@ -1,5 +1,6 @@
 /** Character sprites (GDD 3.1-3.4): grids copied from the GDD and derived frames. */
-import { gridToRgba, placeOnCanvas, scaleNearest, silhouettePalette } from './pixelart';
+import { LEVEL10 } from '../config';
+import { desaturate, gridToRgba, placeOnCanvas, scaleNearest, silhouettePalette } from './pixelart';
 import type { Palette, Rgba } from './pixelart';
 
 export interface SpriteFrame {
@@ -297,6 +298,10 @@ function collect(
 
 export const ALL_SPRITE_FRAMES: readonly SpriteFrame[] = [
   ...collect('pip', PIP_FRAMES, PIP_PALETTE, { hurt: PIP_HURT_PALETTE }),
+  // Level 10: Pip 30% desaturated (GDD 8.10), separate textures so that no filter is needed.
+  ...collect('pipf', PIP_FRAMES, desaturate(PIP_PALETTE, LEVEL10.pipDesaturate), {
+    hurt: desaturate(PIP_HURT_PALETTE, LEVEL10.pipDesaturate),
+  }),
   ...collect('bullone', BULLONE_FRAMES, BULLONE_PALETTE),
   ...collect('blobbo', BLOBBO_FRAMES, BLOBBO_PALETTE),
   { key: 'marco_portrait', rows: MARCO_PORTRAIT, palette: MARCO_PALETTE },

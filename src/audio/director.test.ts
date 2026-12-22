@@ -117,3 +117,37 @@ describe('director (mix and lifecycle)', () => {
     expect(engine.notes).toHaveLength(n);
   });
 });
+
+describe('director fadeOut', () => {
+  it('ramps the music volume down, silences it and restores the volume', () => {
+    const { engine, clock, d } = setup();
+    d.unlock();
+    d.settings({ music: 0.8, sfx: 0.4, muted: false });
+    d.play({ id: 'T6' });
+    d.fadeOut(6);
+    const seen: number[] = [];
+    for (let t = 0; t < 3000; t += PUMP_MS) {
+      clock.advance(PUMP_MS);
+      seen.push(engine.volumes.music);
+    }
+    expect(engine.volumes.music).toBeLessThan(0.45);
+    expect(engine.volumes.music).toBeGreaterThan(0.35);
+    expect(seen.every((v, i) => i === 0 || v <= (seen[i - 1] ?? 1))).toBe(true);
+    clock.advance(3000 + PUMP_MS);
+    expect(d.theme()).toBeNull();
+    expect(engine.volumes.music).toBe(0.8);
+    expect(engine.volumes.sfx).toBe(0.4);
+  });
+
+  it('is cancelled by a new request', () => {
+    const { engine, clock, d } = setup();
+    d.settings({ music: 0.8, sfx: 1, muted: false });
+    d.play({ id: 'T6' });
+    d.fadeOut(6);
+    clock.advance(2000);
+    d.play({ id: 'T1' });
+    expect(engine.volumes.music).toBe(0.8);
+    clock.advance(6000);
+    expect(d.theme()).toBe('T1');
+  });
+});

@@ -2,6 +2,11 @@ import { SAVE } from '../../config';
 import type { KeyValueStore } from '../../services/types';
 import { defaultSave, validateMeta, validateSave, type Meta, type SaveV1 } from './schema';
 
+/** "done always wins" (GDD 8.10): an armed save never replaces a stored finished one. */
+export function mergeEnding(stored: SaveV1 | null, next: SaveV1): SaveV1 {
+  return stored?.ending === 'done' && next.ending === 'armed' ? { ...next, ending: 'done' } : next;
+}
+
 export type LoadStatus = 'ok' | 'missing' | 'corrupt';
 
 export interface SaveStore {
@@ -75,7 +80,9 @@ export function createSaveStore(kv: KeyValueStore): SaveStore {
       return { save: defaultSave(seed, startedAt), status: 'corrupt' };
     },
     write(save) {
-      write(SAVE.saveKey, JSON.stringify(save));
+      const raw = save.ending === 'armed' ? read(SAVE.saveKey) : null;
+      const stored = raw === null ? null : validateSave(parse(raw));
+      write(SAVE.saveKey, JSON.stringify(mergeEnding(stored, save)));
     },
     reset() {
       remove(SAVE.saveKey);

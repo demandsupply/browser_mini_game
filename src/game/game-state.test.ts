@@ -3,7 +3,13 @@ import { createSaveStore, type LoadStatus } from '../core/save/store';
 import { defaultSave } from '../core/save/schema';
 import { createFakeStorage } from '../services/storage.fake';
 import type { NavType } from '../services/types';
-import { createGameState, initialScreen, saveHasProgress, type GameStateOptions } from './game-state';
+import {
+  applyClosedEnding,
+  createGameState,
+  initialScreen,
+  saveHasProgress,
+  type GameStateOptions,
+} from './game-state';
 
 function make(over: Partial<GameStateOptions> = {}, kv = createFakeStorage()) {
   const store = createSaveStore(kv);
@@ -218,5 +224,63 @@ describe('saveCheckpoint with ghosts', () => {
     gs.saveCheckpoint('cycle', { cycle: 1, guided: false }, src);
     src[0]?.rle.push([0, 9]);
     expect(gs.save().ghosts[0]?.rle).toEqual([[2, 3]]);
+  });
+});
+
+describe('ending (level 10)', () => {
+  const armed = (s = defaultSave(1, 0)) => ({
+    ...s,
+    photosensitivityAck: true,
+    level: 10 as const,
+    ending: 'armed' as const,
+  });
+
+  it('applyClosedEnding writes done and counts the completion once', () => {
+    const kv = createFakeStorage();
+    const store = createSaveStore(kv);
+    const done = applyClosedEnding(store, armed());
+    expect(done.ending).toBe('done');
+    expect(store.load(1, 0).save.ending).toBe('done');
+    expect(store.loadMeta()).toEqual({ completions: 1 });
+    applyClosedEnding(store, armed());
+    expect(store.loadMeta()).toEqual({ completions: 2 });
+  });
+  it('an armed save resumes the level, a done save goes to the post-game', () => {
+    const o = { ...make().opts, status: 'ok' as const, navType: 'reload' as const, save: armed() };
+    expect(initialScreen(o)).toBe('level');
+    expect(initialScreen({ ...o, save: { ...o.save, ending: 'done' } })).toBe('post');
+  });
+  it('progress: armed has Continue, done does not', () => {
+    expect(saveHasProgress(armed())).toBe(true);
+    expect(saveHasProgress({ ...armed(), ending: 'done' })).toBe(false);
+  });
+  it('armEnding is a single write with checkpoint, talk and ending', () => {
+    const { gs, kv } = make();
+    gs.jumpTo(10, null, 'it', 1, 0);
+    let writes = 0;
+    const set = kv.set.bind(kv);
+    kv.set = (k, v) => {
+      writes++;
+      return set(k, v);
+    };
+    gs.armEnding();
+    expect(writes).toBe(1);
+    expect(gs.save()).toMatchObject({ checkpoint: 'armed', ending: 'armed', levelState: { talk: true } });
+  });
+  it('jumpTo sets the ending coherently', () => {
+    const { gs } = make();
+    gs.jumpTo(10, 'armed', 'it', 1, 0);
+    expect(gs.save().ending).toBe('armed');
+    gs.jumpTo(10, null, 'it', 1, 0);
+    expect(gs.save().ending).toBe('none');
+  });
+  it('done always wins over armed, but none overwrites done', () => {
+    const { gs, store } = make();
+    gs.jumpTo(10, 'armed', 'it', 1, 0);
+    store.write({ ...gs.save(), ending: 'done' });
+    gs.armEnding();
+    expect(store.load(1, 0).save.ending).toBe('done');
+    gs.jumpTo(10, null, 'it', 1, 0);
+    expect(store.load(1, 0).save.ending).toBe('none');
   });
 });
