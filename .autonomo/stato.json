@@ -1,7 +1,7 @@
 {
   "versione": 1,
-  "fase": "F19",
-  "passo": "chiusura",
+  "fase": "F20",
+  "passo": "inizio",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
@@ -10,7 +10,7 @@
   "giri_fase": 6,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: verify:full verde in F19, si passa a chiusura",
+  "ultimo_esito": "orchestratore: chiusura F19 (squash, tag, push), avanti a F20",
   "fasi_completate": [
     "F01",
     "F02",
@@ -32,7 +32,8 @@
     "F15",
     "F16",
     "F17",
-    "F18"
+    "F18",
+    "F19"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -41,5 +42,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-22T00:55:57.021Z"
+  "aggiornato": "2026-12-22T00:56:22.971Z"
 }
