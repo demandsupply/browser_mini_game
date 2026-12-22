@@ -22,7 +22,7 @@ export const L09_MAP: readonly string[] = [
   '################################',
 ];
 
-/** Rooms 2-6 are placeholders in F22 (TODO(F23), TODO(F24), TODO(F24B) replace them): an empty room without exit. */
+/** Empty room used only as the initial world before a room is entered (all the rooms have their own map now). */
 export const PLACEHOLDER_MAP: readonly string[] = [
   '################################',
   ...Array.from({ length: 13 }, () => '#..............................#'),
@@ -44,7 +44,7 @@ export const KING_CELL = { col: 27, row: 9 } as const;
 /** Top-left corner of the king sprite (24 x 32) so that the feet stand on the throne. */
 export const KING_POS = { x: 428, y: 128, feetY: 160 } as const;
 
-export type L09HintId = 'dodge' | 'title' | 'wall' | 'lever' | 'reset' | 'echo';
+export type L09HintId = 'dodge' | 'title' | 'wall' | 'lever' | 'reset' | 'echo' | 'throne';
 
 export const L09_HINTS: Readonly<Record<L09HintId, HintStep>> = {
   dodge: { id: 'dodge', keys: ['l09.hint.dodge.s1', 'l09.hint.dodge.s2', 'l09.hint.dodge.s3'] },
@@ -64,6 +64,11 @@ export const L09_HINTS: Readonly<Record<L09HintId, HintStep>> = {
     id: 'echo',
     keys: ['l09.hint.echo.s1', 'l09.hint.echo.s2', 'l09.hint.echo.s3'],
     seconds: [30, 75, 140],
+  },
+  throne: {
+    id: 'throne',
+    keys: ['l09.hint.throne.s1', 'l09.hint.throne.s2', 'l09.hint.throne.s3'],
+    seconds: [45, 100, 180],
   },
 };
 
@@ -113,3 +118,26 @@ export const ROOM5_MAP: readonly string[] = [
 export const BASE5 = { col: 8, row: 14 } as const;
 export const DOOR5 = { col: 29, row: 5 } as const;
 export const NOTE5 = { col: 24, row: 5 } as const;
+
+/** Room 6, "the throne" (GDD 8.9): the map copied from the GDD. */
+export const ROOM6_MAP: readonly string[] = [
+  '################################',
+  ...Array.from({ length: 10 }, () => '#..............................#'),
+  '#.........................R..D.#',
+  '#.................=============#',
+  '#................=.............#',
+  '#..P.............=.............#',
+  '################################',
+  '################################',
+  '################################',
+];
+export const DOOR6 = { col: 29, row: 11 } as const;
+/** Top of the throne platform (row 12) and its first column. */
+export const THRONE = { col0: 18, row: 12 } as const;
+/** Bolt King in room 6: sprite left corner (24 wide, centred on the cell) and feet y, on the throne and aside. */
+export const KING6 = {
+  onThrone: { x: 26 * 16 + 8 - 12, feetY: 192 },
+  aside: { x: 22 * 16 + 8 - 12, feetY: 192 },
+} as const;
+/** The floating line of code of room 6: the text with its value `true` / `false`. */
+export const CODE_LINE6 = { head: 'const KING_MUST_WIN = ', tail: ';', values: ['true', 'false'] } as const;

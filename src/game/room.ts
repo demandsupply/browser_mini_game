@@ -18,7 +18,11 @@ export type LevelEvent =
   | { readonly t: 'music-stop' }
   | { readonly t: 'dialogue'; readonly keys: readonly TextKey[] }
   | { readonly t: 'name-prompt' }
-  | { readonly t: 'glitch'; readonly trigger: 'turn' | 'resize' }
+  | { readonly t: 'glitch'; readonly trigger: 'turn' | 'resize' | 'calm' }
+  /** Level 9: the music goes to the major theme after the bow of Bolt King (GDD 5.4). */
+  | { readonly t: 'music'; readonly theme: 'major' }
+  /** Prints a message of the browser console once (GDD 7.6). */
+  | { readonly t: 'console'; readonly key: 'console.l09' }
   /** A bubble with a fixed lifetime; in the top of the stage, or above Pip with `at: 'pip'`. */
   | { readonly t: 'bubble'; readonly key: TextKey; readonly ticks: number; readonly at?: 'pip' }
   /** Result of a code typed in the keypad (level 3). */
@@ -64,6 +68,7 @@ export type LevelEvent =
         | 'wall'
         | 'lever'
         | 'reset'
+        | 'throne'
         | null;
     };
 
@@ -125,6 +130,8 @@ export interface Level9View {
     readonly y: number;
     readonly anim: 'idle' | 'talk' | 'throw' | 'angry' | 'tired';
     readonly animT: number;
+    /** Room 6: bow angle in degrees about the feet (0 when absent). */
+    readonly angle?: number;
   } | null;
   /** Bolts in flight or bouncing (centre of the 8 x 8 sprite). */
   readonly bolts: readonly {
@@ -155,6 +162,17 @@ export interface Level9View {
   readonly ghosts?: readonly { readonly col: number; readonly row: number; readonly echo: boolean }[];
   /** Room 5: alpha of the ancestors. */
   readonly ancestorAlpha?: number;
+  /** Room 6: the floating line of code (platform rectangle and text), or `null` while it is not there. */
+  readonly codeLine?: {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+    readonly text: string;
+    /** Start and length (in characters) of the value inside `text`. */
+    readonly valueStart: number;
+    readonly valueLen: number;
+  } | null;
 }
 
 /** What the scene draws for level 8 (GDD 8.8). */

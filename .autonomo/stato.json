@@ -1,16 +1,16 @@
 {
   "versione": 1,
   "fase": "F24B",
-  "passo": "inizio",
+  "passo": "chiusura",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
-  "giri_fase": 7,
+  "giri_fase": 14,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "chiusura: F24 squashata, taggata fase-F24 e spinta",
+  "ultimo_esito": "verifica-finale: verify:full verde",
   "fasi_completate": [
     "F01",
     "F02",
@@ -47,5 +47,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-22T03:45:36.124Z"
+  "aggiornato": "2026-12-22T04:14:58.432Z"
 }

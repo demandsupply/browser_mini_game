@@ -1,6 +1,7 @@
 /** Drawing of level 9, room 1 (GDD 8.9): Bolt King, bolts, shock waves and the tube prompt. Called by `LevelScene`. */
 import Phaser from 'phaser';
-import { LEVEL7, LEVEL9, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../../../config';
+import { FONT_TEXT } from '../../../render/fonts';
+import { LEVEL7, LEVEL8, LEVEL9, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../../../config';
 import type { Level9View } from '../../room';
 import { BASE5, BRIDGE3, DOOR4, LEVER, TUBE_COL } from './data';
 
@@ -14,6 +15,8 @@ export interface Level9Objects {
   dark: Phaser.GameObjects.Rectangle;
   /** Room 5: the 7 ghosts that make the ladder. */
   ghosts: Phaser.GameObjects.Image[];
+  /** Room 6: the line of code (head, value, tail) over a glowing box. */
+  code: Phaser.GameObjects.Text[];
 }
 
 const TUBE_X = TUBE_COL * TILE + TILE / 2;
@@ -27,6 +30,19 @@ export function buildLevel9(
   return {
     king: add(scene.add.image(0, 0, 'bullone_idle_0').setOrigin(0, 1).setDepth(1).setVisible(false)),
     bolts: [],
+    code: [0, 1, 2].map((i) =>
+      add(
+        scene.add
+          .text(0, 0, '', {
+            fontFamily: FONT_TEXT,
+            fontSize: `${String(LEVEL8.fontSize)}px`,
+            color: i === 1 ? LEVEL8.colors.keyword : LEVEL8.colors.text,
+          })
+          .setOrigin(0, 0)
+          .setDepth(7)
+          .setVisible(false),
+      ),
+    ),
     fx: add(scene.add.graphics().setDepth(6)),
     bridge: [],
     ghosts: Array.from({ length: LEVEL9.room5.ghosts }, () =>
@@ -76,7 +92,14 @@ export function drawLevel9(
   for (const g of gate) g.img.setY(g.y - v.gateLift * 4 * TILE);
   const k = v.king;
   o.king.setVisible(k !== null);
-  if (k) o.king.setTexture(kingFrame(k.anim, k.animT)).setPosition(k.x, k.y);
+  if (k) {
+    // Origin at the feet (centre of the base) so that the bow of room 6 rotates about them.
+    o.king
+      .setOrigin(0.5, 1)
+      .setTexture(kingFrame(k.anim, k.animT))
+      .setPosition(k.x + o.king.width / 2, k.y)
+      .setAngle(k.angle ?? 0);
+  }
   while (o.bolts.length < v.bolts.length) {
     o.bolts.push(scene.add.image(0, 0, 'bullone_bolt').setOrigin(0.5, 0.5).setDepth(6));
   }
@@ -93,6 +116,7 @@ export function drawLevel9(
   if (v.room === 3) drawLever(g, v.leverUsed === true);
   if (v.room === 4) drawBars(g, v.doorOpen === true);
   if (v.room === 5) drawLadder(o, v, g, ticks);
+  drawCodeLine(o, v, g, ticks);
   const S = LEVEL9.shock;
   g.fillStyle(WAVE_COLOR, 1);
   for (const s of v.shocks) g.fillRect(s.x, S.floorY - S.size, S.size, S.size);
@@ -144,5 +168,29 @@ function drawLadder(o: Level9Objects, v: Level9View, g: Phaser.GameObjects.Graph
       .setPosition(gh.col * TILE + (TILE - PHYSICS.spriteW) / 2, (gh.row + 1) * TILE - PHYSICS.spriteH);
     g.fillStyle(echo ? LEVEL7.echoTint : LEVEL7.ancestorTint, 0.9);
     g.fillRect(gh.col * TILE, gh.row * TILE, TILE, LEVEL9.room5.platformH);
+  });
+}
+
+/** Room 6: the floating line of code of the throne; a pulsing box marks the value that Pip can change. */
+function drawCodeLine(o: Level9Objects, v: Level9View, g: Phaser.GameObjects.Graphics, ticks: number): void {
+  const c = v.codeLine ?? null;
+  for (const t of o.code) t.setVisible(c !== null);
+  if (!c) return;
+  const P = LEVEL8.pulse;
+  const phase = (ticks % P.periodTicks) / P.periodTicks;
+  const a = P.min + ((P.max - P.min) * (1 - Math.cos(phase * 2 * Math.PI))) / 2;
+  const cell = LEVEL8.cellW;
+  g.fillStyle(0x0b0f14, 0.8).fillRect(c.x, c.y, c.w, c.h);
+  g.fillStyle(0xffffff, a * 0.5).fillRect(c.x + c.valueStart * cell, c.y, c.valueLen * cell, c.h);
+  g.fillStyle(0xffd23f, 1).fillRect(c.x, c.y, c.w, 1);
+  const parts = [
+    c.text.slice(0, c.valueStart),
+    c.text.slice(c.valueStart, c.valueStart + c.valueLen),
+    c.text.slice(c.valueStart + c.valueLen),
+  ];
+  let at = 0;
+  parts.forEach((p, i) => {
+    o.code[i]?.setText(p).setPosition(c.x + at * cell, c.y);
+    at += p.length;
   });
 }

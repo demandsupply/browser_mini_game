@@ -3,7 +3,7 @@
  * bolts) and trial 2 (the tab title and the keypad of level 3). Room 2 (the Royal Wall): the logic of level 4 embedded.
  * Room 3 (the lever): "do not look" with the watched/unwatched rule of level 6.
  * Room 4 (the reset): a countdown that fails, then the reload (`r4armed`). Room 5 (the echoes): a ladder of ghosts.
- * Room 6 is a placeholder: TODO(F24B). Pure logic.
+ * Room 6 (the throne): the line of code, the bow of the king and the exit to level 10. Pure logic.
  */
 import { LEVEL3, LEVEL4, LEVEL7, LEVEL9, PHYSICS, TILE } from '../../../config';
 import { Action, makeInput, type InputState } from '../../../core/input';
@@ -15,6 +15,7 @@ import { createWorld, type CollisionWorld } from '../../../core/physics/collide'
 import type { Rng } from '../../../core/rng';
 import { SPEAKER, type TextKey } from '../../../i18n/keys';
 import { createPip, hasFallenOut, stepPip, type PipState } from '../../entities/pip';
+import { BULLONE_BOW_ANGLES } from '../../../art/sprites';
 import { createWaveRunner, type WaveEvent } from '../../entities/king';
 import type { LevelEvent, LevelView, Room, TitleView, WindowMetrics } from '../../room';
 import { createLevel4, type Level4 } from '../l04/logic';
@@ -26,23 +27,30 @@ import {
   DOOR3,
   DOOR4,
   DOOR5,
+  DOOR6,
   GATE,
   KEYPAD,
   KING3,
   KING4,
+  KING6,
   KING_POS,
   L09_MAP,
   LEVER,
   NOTE5,
+  CODE_LINE6,
   PLACEHOLDER_MAP,
   ROOM3_MAP,
   ROOM4_MAP,
   ROOM5_MAP,
+  ROOM6_MAP,
+  THRONE,
   TUBE_COL,
   TUBE_ROW,
 } from './data';
 
 export type L9Room4 = 'intro' | 'count' | 'fail' | 'armed' | 'solving' | 'solved';
+/** Room 6: waiting for the throne, first talk, the line is there, second talk, the door is free. */
+export type L9Room6 = 'climb' | 'talk1' | 'line' | 'talk2' | 'open';
 
 export type L9Phase =
   | 'banner'
@@ -129,6 +137,17 @@ const ROOM4_FAIL: readonly TextKey[] = ['l09.t5.02', 'l09.t5.03', 'l09.t5.04'];
 const ROOM4_BACK: readonly TextKey[] = ['l09.t5.05', 'l09.t5.06', 'l09.t5.07'];
 const ROOM5_INTRO: readonly TextKey[] = ['l09.t6.01', 'l09.t6.02'];
 const ROOM5_DONE: readonly TextKey[] = ['l09.t6.03', 'l09.t6.04'];
+const ROOM6_TALK1: readonly TextKey[] = ['l09.t7.01', 'l09.t7.02', 'l09.t7.03', 'l09.t7.04'];
+const ROOM6_TALK2: readonly TextKey[] = [
+  'l09.t7.05',
+  'l09.t7.06',
+  'l09.t7.07',
+  'l09.t7.08',
+  'l09.t7.09',
+  'l09.t7.10',
+  'l09.t7.11',
+  'l09.t7.12',
+];
 const WAVE_KEYS: readonly TextKey[] = ['l09.t1.wave1', 'l09.t1.wave2', 'l09.t1.wave3'];
 const NO_INPUT = makeInput(0, 0);
 
@@ -161,6 +180,14 @@ export function createLevel9(opts: Level9Options): Level9 {
       h: R5.platformH,
     }));
   const world5 = createWorld(map5, { oneWayRects: stepRects });
+  const map6 = parseMap(ROOM6_MAP);
+  const R6 = L.room6;
+  const lineRect = { ...R6.line };
+  /** The line of code is a platform (one-way, like level 8) once it has appeared. */
+  const world6 = createWorld(map6, {
+    oneWayRects: () => (r6 === 'climb' || r6 === 'talk1' ? [] : [lineRect]),
+  });
+  const spawn6 = map6.find('P')[0] ?? { col: 3, row: 14 };
   const spawn4 = map4.find('P')[0] ?? { col: 3, row: 14 };
   const spawn5 = map5.find('P')[0] ?? { col: 3, row: 14 };
   const map3 = parseMap(ROOM3_MAP);
@@ -212,6 +239,13 @@ export function createLevel9(opts: Level9Options): Level9 {
   let r5standT = 0;
   let r5formed = false;
   let noteShown = false;
+  // Room 6: the throne.
+  let r6: L9Room6 = 'climb';
+  let lineValue: 0 | 1 = 0;
+  /** The king is bowing (from `l09.t7.10` to `l09.t7.11`; the world is paused during dialogues). */
+  let bowing = false;
+  let kingAside = false;
+  let completed = false;
   let aid = L.aidFromStart;
   let code = saved.trial2Code;
   let needSave = false;
@@ -340,6 +374,7 @@ export function createLevel9(opts: Level9Options): Level9 {
     else if (n === 3) enterRoom3(true, out);
     else if (n === 4) enterRoom4(true, out);
     else if (n === 5) enterRoom5(out);
+    else if (n === 6) enterRoom6(out);
   }
 
   /** Enters room 4: the dialogue and the countdown, or (reloaded with `r4armed`) the solved room. */
@@ -366,6 +401,64 @@ export function createLevel9(opts: Level9Options): Level9 {
     r5formed = false;
     noteShown = false;
     out.push({ t: 'dialogue', keys: ROOM5_INTRO }, { t: 'hint-step', id: 'echo' });
+  }
+
+  /** Enters room 6: Pip below the throne; the console message and the hints. */
+  function enterRoom6(out: LevelEvent[]): void {
+    pip = createPip(spawn6.col, spawn6.row);
+    r6 = 'climb';
+    lineValue = 0;
+    bowing = false;
+    kingAside = false;
+    out.push({ t: 'console', key: 'console.l09' }, { t: 'hint-step', id: 'throne' });
+  }
+
+  /** Pip stands on the throne platform (row 12, from column 18). */
+  const onThrone = (): boolean =>
+    pip.grounded &&
+    Math.abs(pip.y + PHYSICS.hitboxH - THRONE.row * TILE) < 0.01 &&
+    centreX(pip) >= THRONE.col0 * TILE;
+
+  /** Pip stands on the line of code. */
+  const onLine = (): boolean =>
+    pip.grounded &&
+    Math.abs(pip.y + PHYSICS.hitboxH - lineRect.y) < 0.01 &&
+    pip.x < lineRect.x + lineRect.w &&
+    pip.x + PHYSICS.hitboxW > lineRect.x;
+
+  function room6Tick(input: InputState, out: LevelEvent[]): void {
+    const step = stepPip(pip, input, world6);
+    pip = step.state;
+    if (step.events.jumped) out.push({ t: 'sfx', key: 'sfx.jump' });
+    if (r6 === 'climb' && onThrone()) {
+      r6 = 'talk1';
+      out.push({ t: 'dialogue', keys: ROOM6_TALK1 });
+    } else if (r6 === 'line' && (onLine() || (aid && onThrone() && input.pressed(Action.Interact)))) {
+      r6 = 'talk2';
+      lineValue = 1;
+      out.push(
+        { t: 'sfx', key: 'sfx.toggle' },
+        { t: 'hint-step', id: null },
+        { t: 'dialogue', keys: ROOM6_TALK2 },
+      );
+    } else if (
+      r6 === 'open' &&
+      kingAside &&
+      inCell(pip, DOOR6) &&
+      input.pressed(Action.Interact) &&
+      !completed
+    ) {
+      completed = true;
+      out.push({ t: 'sfx', key: 'sfx.door' }, { t: 'complete' });
+    }
+  }
+
+  /** The bow of the king (line `l09.t7.10`): he steps aside, the music turns major and the glitch calms down. */
+  function bow(out: LevelEvent[]): void {
+    if (bowing || kingAside) return;
+    bowing = true;
+    kingAside = true;
+    out.push({ t: 'music', theme: 'major' }, { t: 'glitch', trigger: 'calm' });
   }
 
   function room4Tick(input: InputState, out: LevelEvent[]): void {
@@ -541,6 +634,7 @@ export function createLevel9(opts: Level9Options): Level9 {
     else if (roomN === 3) enterRoom3(false, pendingOut);
     else if (roomN === 4) enterRoom4(false, pendingOut);
     else if (roomN === 5) enterRoom5(pendingOut);
+    else if (roomN === 6) enterRoom6(pendingOut);
   }
 
   function room3Tick(input: InputState, out: LevelEvent[]): void {
@@ -579,6 +673,17 @@ export function createLevel9(opts: Level9Options): Level9 {
     } else if (inCell(pip, DOOR3) && leverUsed) toRoom(4, out);
   }
 
+  function codeLineView(): NonNullable<NonNullable<LevelView['level9']>['codeLine']> | null {
+    if (r6 === 'climb' || r6 === 'talk1') return null;
+    const value = CODE_LINE6.values[lineValue];
+    return {
+      ...lineRect,
+      text: CODE_LINE6.head + value + CODE_LINE6.tail,
+      valueStart: CODE_LINE6.head.length,
+      valueLen: value.length,
+    };
+  }
+
   const where = (): 'canvas' | 'title' => (phase === 'title' || phase === 'opening' ? 'title' : 'canvas');
 
   function kingView(): NonNullable<LevelView['level9']>['king'] {
@@ -589,6 +694,16 @@ export function createLevel9(opts: Level9Options): Level9 {
     if (roomN === 4) {
       const mood = r4 === 'count' ? 'angry' : r4 === 'solved' || r4 === 'solving' ? 'idle' : 'tired';
       return { x: KING4.x, y: KING4.feetY, anim: talking || talkLeft > 0 ? 'talk' : mood, animT: ticks };
+    }
+    if (roomN === 6) {
+      const at = kingAside && !bowing ? KING6.aside : KING6.onThrone;
+      return {
+        x: at.x,
+        y: at.feetY,
+        anim: talking || talkLeft > 0 ? 'talk' : 'idle',
+        animT: ticks,
+        ...(bowing ? { angle: BULLONE_BOW_ANGLES[BULLONE_BOW_ANGLES.length - 1] ?? 0 } : {}),
+      };
     }
     if (roomN !== 1) return null;
     const rp = runner.phase();
@@ -618,7 +733,9 @@ export function createLevel9(opts: Level9Options): Level9 {
               ? world4
               : roomN === 5
                 ? world5
-                : worldPlaceholder;
+                : roomN === 6
+                  ? world6
+                  : worldPlaceholder;
     },
     pip: () => (roomN === 2 && sub ? sub.pip() : pip),
     tick(input) {
@@ -647,6 +764,10 @@ export function createLevel9(opts: Level9Options): Level9 {
       }
       if (roomN === 5) {
         room5Tick(input, out);
+        return out;
+      }
+      if (roomN === 6) {
+        room6Tick(input, out);
         return out;
       }
       if (roomN !== 1) {
@@ -706,7 +827,17 @@ export function createLevel9(opts: Level9Options): Level9 {
         };
       }
       return {
-        map: inRoom1 ? map1 : roomN === 3 ? map3 : roomN === 4 ? map4 : roomN === 5 ? map5 : mapPlaceholder,
+        map: inRoom1
+          ? map1
+          : roomN === 3
+            ? map3
+            : roomN === 4
+              ? map4
+              : roomN === 5
+                ? map5
+                : roomN === 6
+                  ? map6
+                  : mapPlaceholder,
         usedBlocks: new Set(),
         coinCells: [],
         blobbi: [],
@@ -749,6 +880,7 @@ export function createLevel9(opts: Level9Options): Level9 {
                 doorOpen: r4 === 'solved',
               }
             : {}),
+          ...(roomN === 6 ? { codeLine: codeLineView() } : {}),
           ...(roomN === 5
             ? {
                 ghosts: ghostList(),
@@ -761,6 +893,16 @@ export function createLevel9(opts: Level9Options): Level9 {
     dialogueDone() {
       talking = false;
       const out: LevelEvent[] = [];
+      if (roomN === 6) {
+        if (r6 === 'talk1') {
+          r6 = 'line';
+          out.push({ t: 'sfx', key: 'sfx.glitch' });
+        } else if (r6 === 'talk2') {
+          r6 = 'open';
+          bowing = false;
+        }
+        return out;
+      }
       if (roomN === 4) {
         if (r4 === 'intro') {
           r4 = 'count';
@@ -784,7 +926,10 @@ export function createLevel9(opts: Level9Options): Level9 {
     },
     dialogueLine(key) {
       if (phase === 'intro' || phase === 'end' || roomN >= 3) talking = SPEAKER[key] === 'bullone';
-      return [];
+      const out: LevelEvent[] = [];
+      if (roomN === 6 && key === 'l09.t7.10') bow(out);
+      else if (roomN === 6 && key === 'l09.t7.11') bowing = false;
+      return out;
     },
     nameChosen: () => [],
     setAid(on) {
@@ -853,6 +998,29 @@ export function createLevel9(opts: Level9Options): Level9 {
             return { n: r4n, phase: r4, ticks: r4t, button: aid && r4 === 'armed' };
           case 'door':
             return { col: DOOR4.col, row: DOOR4.row, open: r4 === 'solved' };
+          default:
+            return null;
+        }
+      }
+      if (roomN === 6) {
+        switch (name) {
+          case 'king': {
+            const k = kingView();
+            return {
+              visible: true,
+              aside: kingAside,
+              bowing,
+              angle: k?.angle ?? 0,
+              x: k?.x ?? 0,
+              y: k?.y ?? 0,
+            };
+          }
+          case 'line':
+            return { ...lineRect, value: CODE_LINE6.values[lineValue], visible: codeLineView() !== null };
+          case 'door':
+            return { col: DOOR6.col, row: DOOR6.row, open: kingAside };
+          case 'throne':
+            return { state: r6 };
           default:
             return null;
         }

@@ -58,7 +58,15 @@ describe('level 9 data against the GDD', () => {
   });
 
   it('has the hint steps with texts in both languages', () => {
-    expect(Object.keys(L09_HINTS).sort()).toEqual(['dodge', 'echo', 'lever', 'reset', 'title', 'wall']);
+    expect(Object.keys(L09_HINTS).sort()).toEqual([
+      'dodge',
+      'echo',
+      'lever',
+      'reset',
+      'throne',
+      'title',
+      'wall',
+    ]);
     for (const step of Object.values(L09_HINTS)) {
       for (const key of step.keys) {
         expect(Object.keys(itTexts), key).toContain(key);

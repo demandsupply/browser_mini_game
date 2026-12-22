@@ -1,8 +1,19 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { newRouteMem, routeL9, type RouteObs } from '../src/game/levels/l09/route';
 import { Action } from '../src/core/input';
 import { collectErrors, open, state, step, waitReady } from './helpers/app';
 import { it } from './helpers/i18n';
+import {
+  armRoom4,
+  checkpoint as checkpointOf,
+  climbRoom5,
+  climbThrone,
+  finishRoom3,
+  jumpOnLine,
+  playRoom2,
+  press,
+  walkUntil,
+} from './helpers/l09';
 
 const api = 'window.__STILL_HERE_TEST__';
 const QUERY = 'manual=1&fast=1&seed=1';
@@ -165,4 +176,155 @@ test('level 9: a still Pip is hit and the wave restarts without moving the check
   await expect(page.getByTestId('bubble')).toHaveText(it('l09.t1.hit'));
   expect(await entity<{ n: number }>(page, 'wave')).toMatchObject({ n: 1 });
   expect(((await state(page)) as unknown as { checkpoint: string }).checkpoint).toBe('r1');
+});
+
+/** Room 1 from the banner to the door (the three waves, the title code, the walk to the door). */
+async function playRoom1(page: Page): Promise<void> {
+  await step(page, 1);
+  for (let i = 0; i < 10; i++) {
+    await step(page, 30);
+    if ((await page.evaluate<string | null>(`${api}.dialogue().key`)) === 'l09.intro.01') break;
+  }
+  await skip(page);
+  const mem = newRouteMem();
+  await drive(page, mem, (sn) => sn.dlg !== null, 3200);
+  await skip(page);
+  await step(page, 2);
+  await drive(page, mem, (sn) => sn.where === 'title', 1500);
+  await expect(page.getByTestId('keypad')).toBeVisible({ timeout: 15000 });
+  const code = await readCode(page);
+  await page.keyboard.type(code);
+  await page.keyboard.press('Enter');
+  await step(page, 140);
+  await drive(page, mem, (sn) => sn.roomN !== 1, 1500);
+}
+
+/** Room 6 from the first step to the exit: throne, line, bow, door; ends in level 10. */
+async function playRoom6(page: Page): Promise<void> {
+  await step(page, 2);
+  await climbThrone(page);
+  await skip(page);
+  await step(page, 2);
+  expect(await entity<{ visible: boolean; value: string }>(page, 'line')).toMatchObject({
+    visible: true,
+    value: 'true',
+  });
+  // The door is not usable while the king is there.
+  await walkUntil(page, (p) => p.x + 5 >= 29 * 16 + 6);
+  await press(page, 'interact');
+  await step(page, 2);
+  expect((await entity<{ n: number }>(page, 'room')).n).toBe(6);
+  await jumpOnLine(page);
+  await expect(page.getByTestId('dialog')).toBeVisible();
+  expect(await entity<{ value: string }>(page, 'line')).toMatchObject({ value: 'false' });
+  // Advance up to the line of the bow and take the picture.
+  for (
+    let i = 0;
+    i < 20 && (await page.evaluate<string | null>(`${api}.dialogue().key`)) !== 'l09.t7.10';
+    i++
+  ) {
+    await page.evaluate(`${api}.advanceDialogue()`);
+  }
+  expect(await entity<{ bowing: boolean }>(page, 'king')).toMatchObject({ bowing: true });
+  await shot(page, 'l9-bow');
+  await skip(page);
+  await step(page, 2);
+  expect(await entity<{ aside: boolean; angle: number }>(page, 'king')).toMatchObject({
+    aside: true,
+    angle: 0,
+  });
+  await walkUntil(page, (p) => p.x + 5 >= 29 * 16 + 6);
+  await press(page, 'interact');
+  await step(page, 4);
+}
+
+test('level 9, room 6: the throne, the line, the bow and the exit to level 10', async ({ page }) => {
+  const errors = collectErrors(page);
+  await open(page, `?level=9&checkpoint=r6&${QUERY}&lang=it`);
+  await playRoom6(page);
+  expect((await state(page)).level).toBe(10);
+  expect(errors).toEqual([]);
+});
+
+/** The whole level, bot included, from `?level=9` to level 10 with a reload in room 4. */
+async function fullRun(page: Page, context: BrowserContext): Promise<void> {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await open(page, `?level=9&${QUERY}&lang=it`);
+  await playRoom1(page);
+  expect(await checkpointOf(page)).toBe('r2');
+
+  await expect(page.getByTestId('dialog')).toBeVisible();
+  await skip(page);
+  await step(page, 2);
+  await playRoom2(page);
+  expect(await checkpointOf(page)).toBe('r3');
+
+  await expect(page.getByTestId('dialog')).toBeVisible();
+  await skip(page);
+  await step(page, 2);
+  const other = await context.newPage();
+  await open(other, `?${QUERY}&lang=it`);
+  await expect(other.getByTestId('dup-overlay')).toBeVisible();
+  await other.bringToFront();
+  await other.getByTestId('dup-overlay').click({ position: { x: 5, y: 5 } });
+  await expect.poll(async () => (await entity<{ watched: boolean }>(page, 'unwatched')).watched).toBe(false);
+  await step(page, 150);
+  await other.close();
+  await page.bringToFront();
+  await page.getByTestId('canvas-host').click({ position: { x: 20, y: 20 } });
+  await expect.poll(async () => (await entity<{ watched: boolean }>(page, 'unwatched')).watched).toBe(true);
+  await step(page, 2);
+  await finishRoom3(page);
+  expect(await checkpointOf(page)).toBe('r4');
+
+  await step(page, 3);
+  await armRoom4(page);
+  await step(page, 120);
+  await page.reload();
+  await waitReady(page);
+  await step(page, 3);
+  await expect(page.getByTestId('dialog')).toBeVisible();
+  await skip(page);
+  await step(page, 3);
+  expect(await entity<{ open: boolean }>(page, 'door')).toMatchObject({ open: true });
+  await walkUntil(page, (p) => p.x + 5 >= 29 * 16 + 6);
+  await press(page, 'interact');
+  await step(page, 2);
+  expect(await checkpointOf(page)).toBe('r5');
+
+  await expect(page.getByTestId('dialog')).toBeVisible();
+  await skip(page);
+  await step(page, 2);
+  await climbRoom5(page, 0);
+  expect(await checkpointOf(page)).toBe('r6');
+
+  await playRoom6(page);
+  expect((await state(page)).level).toBe(10);
+  expect(errors).toEqual([]);
+}
+
+test.describe('level 9 complete run', () => {
+  test.beforeEach(async ({ page }) => {
+    // `setViewportSize` also shrinks `screen.availWidth`, which would look like a small screen (GDD 8.4).
+    await page.addInitScript(() => {
+      Object.defineProperty(window.screen, 'availWidth', { get: () => 1920 });
+    });
+  });
+
+  test('from the start to level 10, with a reload in room 4', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'the long run of the other browsers is tagged @lungo');
+    test.setTimeout(240_000);
+    await fullRun(page, context);
+  });
+
+  test('from the start to level 10, with a reload in room 4 @lungo', async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName === 'chromium', 'Chromium runs the untagged twin of this test');
+    test.setTimeout(240_000);
+    await fullRun(page, context);
+  });
 });

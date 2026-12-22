@@ -550,6 +550,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         case 'glitch':
           glitchDirector.trigger(e.trigger);
           break;
+        case 'music':
+          director.play({ id: 'T5M' });
+          eventLog.push('music:major');
+          break;
+        case 'console':
+          consoleMessages.once(e.key);
+          break;
         case 'bubble':
           bubbles.show(e.key, {}, e.at === 'pip' ? pipAnchor : undefined, undefined, e.ticks);
           break;
@@ -1202,14 +1209,16 @@ function hintStep(
     | 'dodge'
     | 'wall'
     | 'lever'
-    | 'reset',
+    | 'reset'
+    | 'throne',
   level: number | null,
 ): HintStep {
   if (
     id === 'dodge' ||
     id === 'wall' ||
-    id === 'lever' ||
     id === 'reset' ||
+    id === 'throne' ||
+    id === 'lever' ||
     (level === 9 && (id === 'title' || id === 'echo'))
   ) {
     return L09_HINTS[id];

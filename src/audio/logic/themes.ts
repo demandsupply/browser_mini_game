@@ -2,7 +2,7 @@
 
 export type Instrument = 'square' | 'triangle' | 'pad' | 'bell' | 'piano' | 'kick' | 'hat' | 'snare';
 
-export type ThemeId = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6';
+export type ThemeId = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T5M' | 'T6';
 
 export interface Voice {
   name: string;
@@ -117,6 +117,18 @@ const T5: Theme = {
   ],
 };
 
+/** D major of T5 (GDD 5.4): F becomes F#, Bb becomes B, C becomes C#; 90 BPM. */
+const toMajor = (notes: string): string =>
+  notes.replace(/\b(Bb|[A-G])(\d)/g, (_m, n: string, o: string) =>
+    n === 'Bb' ? `B${o}` : n === 'F' || n === 'C' ? `${n}#${o}` : `${n}${o}`,
+  );
+
+const T5M: Theme = {
+  id: 'T5M',
+  bpm: 90,
+  voices: T5.voices.map((v) => (v.inst === 'square' ? { ...v, notes: toMajor(v.notes) } : v)),
+};
+
 const T6: Theme = {
   id: 'T6',
   bpm: 60,
@@ -142,7 +154,7 @@ const T6: Theme = {
   ],
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { T1, T2, T3, T4, T5, T6 };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { T1, T2, T3, T4, T5, T5M, T6 };
 
 /** Theme of each level (GDD 5.4); `null` after the game. */
 export function themeForLevel(level: number): ThemeId {

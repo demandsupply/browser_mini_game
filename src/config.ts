@@ -630,4 +630,9 @@ export const LEVEL9 = {
     /** Alpha of the ancestors when there is no saved echo (they are the steps and must be visible). */
     ancestorAlpha: 0.45,
   },
+  /** Room 6 (the throne): the line of code, the bow and the music that follows. */
+  room6: {
+    /** Line `const KING_MUST_WIN = true;`: left, top, width (27 chars x 8 px) and height in px. */
+    line: { x: 160, y: 144, w: 216, h: 16 },
+  },
 } as const;

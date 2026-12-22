@@ -20,7 +20,7 @@ describe('themes', () => {
   });
 
   it('tempos follow GDD 5.4', () => {
-    expect(Object.values(THEMES).map((t) => t.bpm)).toEqual([140, 110, 80, 72, 120, 60]);
+    expect(Object.values(THEMES).map((t) => t.bpm)).toEqual([140, 110, 80, 72, 120, 90, 60]);
   });
 
   it('T3 lead only plays in bars 3 and 4 of 8', () => {
@@ -44,6 +44,17 @@ describe('themes', () => {
     const m = THEMES.T6.voices.find((v) => v.name === 'melody');
     expect(m?.timeScale).toBe(2);
     expect(barBeats(m?.notes ?? '')).toHaveLength(4);
+  });
+
+  it('T5M is T5 in D major at 90 BPM (F -> F#, Bb -> B, C -> C#)', () => {
+    const bass = THEMES.T5M.voices.find((v) => v.name === 'bass');
+    const lead = THEMES.T5M.voices.find((v) => v.name === 'lead');
+    expect(THEMES.T5M.bpm).toBe(90);
+    expect(bass?.notes.split(' | ')[3]).toBe('B1e B1e F#2e B1e C#2e C#2e G2e C#2e');
+    expect(lead?.notes).toBe('D4q F#4q A4q D5q | C#5q. B4e A4h | G4q B4q D5q G5q | F#5h E5h');
+    expect(THEMES.T5M.voices.find((v) => v.name === 'kick')).toEqual(
+      THEMES.T5.voices.find((v) => v.name === 'kick'),
+    );
   });
 
   it('maps levels to themes and vibrato depths', () => {
