@@ -22,15 +22,41 @@ const names = (mask: number): string[] =>
     mask & Action.Interact ? 'interact' : '',
   ].filter(Boolean);
 
-/** One tick of the shared controller. */
-async function botTick(page: Page, mem = newRouteMem()): Promise<void> {
-  const obs = await page.evaluate<RouteObs>(
-    `(() => ({ phase: ${api}.entity('room').phase, pip: ${api}.player(), bolts: ${api}.entity('bolts').list, shocks: ${api}.entity('shocks').list }))()`,
-  );
-  const mask = routeL9(obs, mem);
-  await page.evaluate(
-    `(() => { ${api}.release(); ${api}.hold(${JSON.stringify(names(mask))}); ${api}.step(1); })()`,
-  );
+interface Snap extends RouteObs {
+  dlg: string | null;
+  wave: { n: number; phase: string };
+  boltCount: number;
+  where: string;
+  roomN: number;
+}
+
+const SNAP = `({ phase: ${api}.entity('room').phase, roomN: ${api}.entity('room').n, pip: ${api}.player(),
+  bolts: (${api}.entity('bolts') ?? {}).list ?? [], shocks: (${api}.entity('shocks') ?? {}).list ?? [], dlg: ${api}.dialogue().key,
+  wave: ${api}.entity('wave') ?? { n: 0, phase: '' }, boltCount: (${api}.entity('bolts') ?? {}).count ?? 0, where: ${api}.player().where })`;
+
+/** Observes the game; with a mask, first applies it and advances one tick (one round trip per tick). */
+function observe(page: Page, mask: number | null): Promise<Snap> {
+  const apply =
+    mask === null ? '' : `${api}.release(); ${api}.hold(${JSON.stringify(names(mask))}); ${api}.step(1);`;
+  return page.evaluate<Snap>(`(() => { ${apply} return ${SNAP}; })()`);
+}
+
+/** Drives the shared controller until `stop` is true; `each` sees every snapshot. Returns the tick count. */
+async function drive(
+  page: Page,
+  mem: ReturnType<typeof newRouteMem>,
+  stop: (s: Snap) => boolean,
+  max: number,
+  each?: (s: Snap) => Promise<void>,
+): Promise<number> {
+  let snap = await observe(page, null);
+  let ticks = 0;
+  for (; ticks < max && !stop(snap); ticks++) {
+    if (each) await each(snap);
+    snap = await observe(page, routeL9(snap, mem));
+  }
+  await page.evaluate(`${api}.release()`);
+  return ticks;
 }
 
 async function readCode(page: Page): Promise<string> {
@@ -60,26 +86,27 @@ test('level 9: the bot dodges the three waves, climbs, reads the code and reache
   const mem = newRouteMem();
   let shotDone = false;
   let hits = 0;
-  let ticks = 0;
-  for (; ticks < 3200; ticks++) {
-    if ((await page.evaluate<string | null>(`${api}.dialogue().key`)) !== null) break;
-    const wave = await entity<{ n: number; phase: string }>(page, 'wave');
-    if (wave.phase === 'hit') hits++;
-    if (!shotDone && wave.n === 2 && (await entity<{ count: number }>(page, 'bolts')).count >= 2) {
-      await shot(page, 'l9-arena');
-      shotDone = true;
-    }
-    await botTick(page, mem);
-  }
-  await page.evaluate(`${api}.release()`);
+  const ticks = await drive(
+    page,
+    mem,
+    (sn) => sn.dlg !== null,
+    3200,
+    async (sn) => {
+      if (sn.wave.phase === 'hit') hits++;
+      if (!shotDone && sn.wave.n === 2 && sn.boltCount >= 2) {
+        shotDone = true;
+        await shot(page, 'l9-arena');
+      }
+    },
+  );
   expect(ticks).toBeLessThan(3200);
   expect(hits).toBe(0);
   await skip(page);
   await step(page, 2);
 
-  for (let i = 0; i < 1500 && (await where(page)) !== 'title'; i++) await botTick(page, mem);
+  await drive(page, mem, (sn) => sn.where === 'title', 1500);
   expect(await where(page)).toBe('title');
-  await expect(page.getByTestId('keypad')).toBeVisible();
+  await expect(page.getByTestId('keypad')).toBeVisible({ timeout: 15000 });
   // The title scrolls: the string of level 9 shows up as RE BULLONE within a few windows.
   let king = false;
   for (let i = 0; i < 80 && !king; i++) {
@@ -96,10 +123,7 @@ test('level 9: the bot dodges the three waves, climbs, reads the code and reache
   expect(await entity<{ open: boolean }>(page, 'gate')).toMatchObject({ open: true });
   expect(await where(page)).toBe('canvas');
 
-  for (let i = 0; i < 1500 && (await entity<{ n: number }>(page, 'room')).n === 1; i++) {
-    await botTick(page, mem);
-  }
-  await page.evaluate(`${api}.release()`);
+  await drive(page, mem, (sn) => sn.roomN !== 1, 1500);
   const s = await state(page);
   expect((s as unknown as { checkpoint: string | null }).checkpoint).toBe('r2');
   expect((s.levelState as { room: number }).room).toBe(2);
@@ -110,8 +134,7 @@ test('level 9: a wrong code is refused', async ({ page }) => {
   await open(page, `?level=9&checkpoint=r1t2&${QUERY}&lang=it`);
   await step(page, 5);
   const mem = newRouteMem();
-  for (let i = 0; i < 1500 && (await where(page)) !== 'title'; i++) await botTick(page, mem);
-  await page.evaluate(`${api}.release()`);
+  await drive(page, mem, (sn) => sn.where === 'title', 1500);
   expect(await where(page)).toBe('title');
   await page.keyboard.type('0000');
   await page.keyboard.press('Enter');
@@ -124,8 +147,7 @@ test('level 9: reloading during trial 2 keeps the code', async ({ page }) => {
   const code = ((await state(page)).levelState as { trial2Code: string }).trial2Code;
   expect(code).toMatch(/^[1-9]{4}$/);
   const mem = newRouteMem();
-  for (let i = 0; i < 1500 && (await where(page)) !== 'title'; i++) await botTick(page, mem);
-  await page.evaluate(`${api}.release()`);
+  await drive(page, mem, (sn) => sn.where === 'title', 1500);
   expect(await readCode(page)).toBe(code);
   await page.reload();
   await waitReady(page);

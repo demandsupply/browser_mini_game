@@ -44,7 +44,7 @@ export const KING_CELL = { col: 27, row: 9 } as const;
 /** Top-left corner of the king sprite (24 x 32) so that the feet stand on the throne. */
 export const KING_POS = { x: 428, y: 128, feetY: 160 } as const;
 
-export type L09HintId = 'dodge' | 'title' | 'wall' | 'lever';
+export type L09HintId = 'dodge' | 'title' | 'wall' | 'lever' | 'reset' | 'echo';
 
 export const L09_HINTS: Readonly<Record<L09HintId, HintStep>> = {
   dodge: { id: 'dodge', keys: ['l09.hint.dodge.s1', 'l09.hint.dodge.s2', 'l09.hint.dodge.s3'] },
@@ -54,6 +54,16 @@ export const L09_HINTS: Readonly<Record<L09HintId, HintStep>> = {
     id: 'lever',
     keys: ['l09.hint.lever.s1', 'l09.hint.lever.s2', 'l09.hint.lever.s3'],
     seconds: [45, 100, 180],
+  },
+  reset: {
+    id: 'reset',
+    keys: ['l09.hint.reset.s1', 'l09.hint.reset.s2', 'l09.hint.reset.s3'],
+    seconds: [30, 75, 140],
+  },
+  echo: {
+    id: 'echo',
+    keys: ['l09.hint.echo.s1', 'l09.hint.echo.s2', 'l09.hint.echo.s3'],
+    seconds: [30, 75, 140],
   },
 };
 
@@ -75,3 +85,31 @@ export const KING3 = {
   onLever: { x: LEVER.col * 16 + 8 - 12, feetY: 240 },
   away: { x: 28 * 16 + 8 - 12, feetY: 240 },
 } as const;
+
+/** Room 4, "the reset" (GDD 8.9): the map copied from the GDD. */
+export const ROOM4_MAP: readonly string[] = [
+  ...Array.from({ length: 14 }, () => '#..............................#'),
+  '#..P............R............D.#',
+  '################################',
+  '################################',
+  '################################',
+];
+export const DOOR4 = { col: 29, row: 14 } as const;
+/** Bolt King in room 4: sprite left corner (24 wide, centred on the cell `R`) and feet y. */
+export const KING4 = { x: 16 * 16 + 8 - 12, feetY: 240 } as const;
+
+/** Room 5, "the echoes" (GDD 8.9): the map copied from the GDD. */
+export const ROOM5_MAP: readonly string[] = [
+  '################################',
+  ...Array.from({ length: 4 }, () => '#..............................#'),
+  '#.......................N....D.#',
+  '#.....................=========#',
+  ...Array.from({ length: 7 }, () => '#..............................#'),
+  '#..P....E......................#',
+  '################################',
+  '################################',
+  '################################',
+];
+export const BASE5 = { col: 8, row: 14 } as const;
+export const DOOR5 = { col: 29, row: 5 } as const;
+export const NOTE5 = { col: 24, row: 5 } as const;

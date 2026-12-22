@@ -1,8 +1,8 @@
 /** Drawing of level 9, room 1 (GDD 8.9): Bolt King, bolts, shock waves and the tube prompt. Called by `LevelScene`. */
-import type Phaser from 'phaser';
-import { LEVEL9, LOGICAL_HEIGHT, LOGICAL_WIDTH, TILE } from '../../../config';
+import Phaser from 'phaser';
+import { LEVEL7, LEVEL9, LOGICAL_HEIGHT, LOGICAL_WIDTH, PHYSICS, TILE } from '../../../config';
 import type { Level9View } from '../../room';
-import { BRIDGE3, LEVER, TUBE_COL } from './data';
+import { BASE5, BRIDGE3, DOOR4, LEVER, TUBE_COL } from './data';
 
 export interface Level9Objects {
   king: Phaser.GameObjects.Image;
@@ -12,6 +12,8 @@ export interface Level9Objects {
   bridge: { img: Phaser.GameObjects.Image; col: number }[];
   /** Room 3: the dark screen of the key C. */
   dark: Phaser.GameObjects.Rectangle;
+  /** Room 5: the 7 ghosts that make the ladder. */
+  ghosts: Phaser.GameObjects.Image[];
 }
 
 const TUBE_X = TUBE_COL * TILE + TILE / 2;
@@ -27,6 +29,16 @@ export function buildLevel9(
     bolts: [],
     fx: add(scene.add.graphics().setDepth(6)),
     bridge: [],
+    ghosts: Array.from({ length: LEVEL9.room5.ghosts }, () =>
+      add(
+        scene.add
+          .image(0, 0, 'pip_idle_0')
+          .setOrigin(0, 0)
+          .setDepth(4)
+          .setTintMode(Phaser.TintModes.FILL)
+          .setVisible(false),
+      ),
+    ),
     dark: add(
       scene.add
         .rectangle(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT, 0x000000, 1)
@@ -79,6 +91,8 @@ export function drawLevel9(
   const dark = v.darkness ?? 0;
   o.dark.setVisible(dark > 0).setAlpha(dark);
   if (v.room === 3) drawLever(g, v.leverUsed === true);
+  if (v.room === 4) drawBars(g, v.doorOpen === true);
+  if (v.room === 5) drawLadder(o, v, g, ticks);
   const S = LEVEL9.shock;
   g.fillStyle(WAVE_COLOR, 1);
   for (const s of v.shocks) g.fillRect(s.x, S.floorY - S.size, S.size, S.size);
@@ -101,4 +115,34 @@ function drawLever(g: Phaser.GameObjects.Graphics, used: boolean): void {
   g.lineTo(x + (used ? 6 : -6), y - 13);
   g.strokePath();
   g.fillStyle(0xff2bd6, 1).fillCircle(x + (used ? 6 : -6), y - 13, 2);
+}
+
+/** The door of room 4 is barred until the test is passed. */
+function drawBars(g: Phaser.GameObjects.Graphics, open: boolean): void {
+  if (open) return;
+  const x = DOOR4.col * TILE;
+  const y = (DOOR4.row + 1) * TILE - 32;
+  g.fillStyle(0x5f6b78, 1);
+  for (let i = 1; i < 4; i++) g.fillRect(x + i * 4 - 1, y, 2, 32);
+  g.fillRect(x, y + 6, TILE, 2).fillRect(x, y + 24, TILE, 2);
+}
+
+/** Room 5: the base `E`, and the ghosts with their one-way platforms (top edge on the top of the cell). */
+function drawLadder(o: Level9Objects, v: Level9View, g: Phaser.GameObjects.Graphics, ticks: number): void {
+  const cx = BASE5.col * TILE + TILE / 2;
+  g.fillStyle(0x9be7ff, 0.4).fillEllipse(cx, (BASE5.row + 1) * TILE - 2, TILE, 5);
+  const list = v.ghosts ?? [];
+  o.ghosts.forEach((img, i) => {
+    const gh = list[i];
+    img.setVisible(gh !== undefined);
+    if (!gh) return;
+    const echo = gh.echo;
+    img
+      .setTint(echo ? LEVEL7.echoTint : LEVEL7.ancestorTint)
+      .setAlpha(echo ? LEVEL7.echoAlpha : (v.ancestorAlpha ?? LEVEL7.echoAlpha))
+      .setTexture(`pip_idle_${String(Math.floor(ticks / 30) % 2)}`)
+      .setPosition(gh.col * TILE + (TILE - PHYSICS.spriteW) / 2, (gh.row + 1) * TILE - PHYSICS.spriteH);
+    g.fillStyle(echo ? LEVEL7.echoTint : LEVEL7.ancestorTint, 0.9);
+    g.fillRect(gh.col * TILE, gh.row * TILE, TILE, LEVEL9.room5.platformH);
+  });
 }

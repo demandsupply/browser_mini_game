@@ -728,3 +728,28 @@ input:focus-visible {
   text-shadow: 2px 2px 0 #000;
   pointer-events: none;
 }
+
+/* Countdown of level 9, room 4 (GDD 8.9): 96 px, no blinking */
+.l9-countdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  pointer-events: none;
+}
+.l9-countdown[hidden],
+.l9-countdown button[hidden] {
+  display: none;
+}
+.l9-countdown-n {
+  font-family: '"Press Start 2P"', monospace;
+  font-size: 96px;
+  color: #ff2bd6;
+}
+.l9-countdown button {
+  pointer-events: auto;
+}

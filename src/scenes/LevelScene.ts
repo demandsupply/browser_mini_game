@@ -262,7 +262,7 @@ export class LevelScene extends Phaser.Scene {
               .setOrigin(0, 0)
               .setDepth(1),
           );
-        } else if (level3 && ch === 'N') {
+        } else if ((level3 || b.l9) && ch === 'N') {
           add(
             this.add
               .image(x + 3, y + 4, 'obj_note')

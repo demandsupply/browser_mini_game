@@ -617,4 +617,17 @@ export const LEVEL9 = {
     fadeTicks: 18,
     darkAlpha: 0.8,
   },
+  /** Room 4 (the reset): the countdown starts at `from` and drops one number per `secondTicks`; it freezes at 1. */
+  room4: { from: 10, secondTicks: 60 },
+  /** Room 5 (the echoes): 7 ghosts, one every 0.3 s, after 1 s on the base; step `i` is at column `col0 + colStep * i`. */
+  room5: {
+    ghosts: 7,
+    standTicks: 60,
+    everyTicks: 18,
+    col0: 9,
+    colStep: 2,
+    platformH: 4,
+    /** Alpha of the ancestors when there is no saved echo (they are the steps and must be visible). */
+    ancestorAlpha: 0.45,
+  },
 } as const;

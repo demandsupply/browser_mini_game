@@ -63,6 +63,7 @@ export type LevelEvent =
         | 'dodge'
         | 'wall'
         | 'lever'
+        | 'reset'
         | null;
     };
 
@@ -146,6 +147,14 @@ export interface Level9View {
   readonly leverUsed?: boolean;
   /** Room 3: darkness of the screen while the eyes are closed (0 to the configured alpha). */
   readonly darkness?: number;
+  /** Room 4: the countdown (`n` = number shown, `button` = the reload button of the aid), or `null`. */
+  readonly countdown?: { readonly n: number; readonly button: boolean } | null;
+  /** Room 4: the door is open (otherwise it is barred). */
+  readonly doorOpen?: boolean;
+  /** Room 5: the ghosts that have arrived, in order of step (`echo` = saved echo, otherwise an ancestor). */
+  readonly ghosts?: readonly { readonly col: number; readonly row: number; readonly echo: boolean }[];
+  /** Room 5: alpha of the ancestors. */
+  readonly ancestorAlpha?: number;
 }
 
 /** What the scene draws for level 8 (GDD 8.8). */

@@ -56,6 +56,7 @@ import { createLevel8 } from './game/levels/l08/logic';
 import { createLevel6Single } from './game/levels/l06/single';
 import { mountLevel6Panel } from './dom/ui/level6-panel';
 import { mountFakeAlert } from './dom/ui/fake-alert';
+import { mountCountdown } from './dom/ui/countdown';
 import { createTitleScroller, formatCode, titleWindow } from './game/levels/l03/title-scroll';
 import { createKeypad } from './dom/ui/keypad';
 import { mountWidthHandle } from './dom/ui/width-handle';
@@ -295,6 +296,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         checkpoint: save.checkpoint,
         levelState: save.levelState,
         rng: createRng(save.seed).fork('l09'),
+        echoes: save.ghosts.length,
+        simulated: !store.available || LEVEL5.simulatedReload,
         bubbleTicks,
         manual: test?.manual ?? false,
         deps: {
@@ -396,6 +399,14 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       eventLog.push(`alert:${b}`);
       handleLevelEvents(room.current.alertButton(b));
       syncAlert();
+    },
+  });
+  const countdown = mountCountdown({
+    layer: dialogueLayer,
+    i18n,
+    onReload: () => {
+      eventLog.push('countdown:reload');
+      handleLevelEvents(room.current.alertButton('reload'));
     },
   });
   const dialogue = createDialogueUi({
@@ -567,7 +578,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           else {
             // Fallback: the world is rebuilt as after a page load, after a black flicker.
             forcedStart = { loaded: true, flicker: true };
-            gs.goto('level', 5);
+            gs.goto('level', gs.level() ?? 5);
           }
           break;
         case 'complete':
@@ -587,6 +598,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
 
   /** Shows or hides the fake window of level 5 as the logic says; the keys follow. */
   function syncAlert(): void {
+    countdown.render(levelOpen() ? (room.current.view()?.level9?.countdown ?? null) : null);
     const want = levelOpen() ? (room.current.view()?.level5?.alert ?? null) : null;
     const was = fakeAlert.isOpen();
     fakeAlert.render(want);
@@ -1189,10 +1201,17 @@ function hintStep(
     | 'loop'
     | 'dodge'
     | 'wall'
-    | 'lever',
+    | 'lever'
+    | 'reset',
   level: number | null,
 ): HintStep {
-  if (id === 'dodge' || id === 'wall' || id === 'lever' || (level === 9 && id === 'title')) {
+  if (
+    id === 'dodge' ||
+    id === 'wall' ||
+    id === 'lever' ||
+    id === 'reset' ||
+    (level === 9 && (id === 'title' || id === 'echo'))
+  ) {
     return L09_HINTS[id];
   }
   if (id === 'echo') return L07_HINTS.echo;
