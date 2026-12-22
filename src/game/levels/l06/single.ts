@@ -288,6 +288,7 @@ export function createLevel6Single(opts: Level6SingleOptions): Level6 {
         level4: null,
         level5: null,
         level6: l6,
+        level7: null,
       };
     },
     dialogueDone() {

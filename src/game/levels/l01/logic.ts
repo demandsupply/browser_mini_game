@@ -300,6 +300,7 @@ export function createLevel1(opts: Level1Options): Room {
         level4: null,
         level5: null,
         level6: null,
+        level7: null,
       };
     },
     dialogueLine(key) {

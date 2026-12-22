@@ -303,6 +303,7 @@ export const LEVEL_SKY: Readonly<Record<number, number>> = {
   4: 0x7fb8d9,
   5: 0x4a4e69,
   6: 0x4a4e69,
+  7: 0x4a4e69,
 };
 
 /** GDD 8.2: level 2 numbers (ticks unless noted; positions in stage px). */
@@ -463,4 +464,42 @@ export const LEVEL6 = {
   deathTicks: 30,
   /** Single-tab fallback (GDD 8.6): 64 columns; the screen fades in 0.3 s to 80% black while C is held. */
   single: { cols: 64, fadeTicks: 18, darkAlpha: 0.8 },
+} as const;
+
+/** Level 7, "Eco" (GDD 8.7). */
+export const LEVEL7 = {
+  /** A cycle lasts 25 s. */
+  cycleTicks: 1500,
+  /** The cycle banner stays 1 s. */
+  bannerTicks: 60,
+  /** Bits recorded per tick: left, right, jump, interact. */
+  recordMask: 15,
+  /** Guided echoes fallback (GDD 8.7): off by default; the aid of S3 or the saved state turn it on. */
+  guided: false as boolean,
+  /** Thickness of the plates (solid from above). */
+  plateH: 4,
+  /** Proximity (Chebyshev, in tiles) that triggers the plates bubbles. */
+  nearTiles: 3,
+  /** Lifetime of a bubble when the application does not provide one. */
+  bubbleTicks: 180,
+  ancestors: {
+    count: 20,
+    /** Each path lasts 4 s. */
+    periodTicks: 240,
+    /** Alpha in cycle 1 and from cycle 2 on. */
+    alpha: [0.18, 0.1],
+    /** Candidate cells are in columns 1 to 30. */
+    colMin: 1,
+    colMax: 30,
+    paths: {
+      /** Run 2 tiles: out in `move` ticks, pause, back, pause. */
+      run: { tiles: 2, move: 60, pause: 60 },
+      /** One jump in place: height px and duration in ticks. */
+      jump: { height: 20, ticks: 36 },
+      /** Two hops starting at the given ticks. */
+      hops: { height: 10, ticks: 24, starts: [0, 40] },
+      /** Facing flips every `every` ticks. */
+      turn: { every: 120 },
+    },
+  },
 } as const;

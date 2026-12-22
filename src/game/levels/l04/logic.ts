@@ -224,6 +224,7 @@ export function createLevel4(opts: Level4Options): Level4 {
         level3: null,
         level5: null,
         level6: null,
+        level7: null,
         level4: {
           W,
           beam: { x0: layout.bx0, x1: layout.bx1, arch: arch() },

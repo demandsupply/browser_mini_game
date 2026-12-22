@@ -45,6 +45,7 @@ import { L04_HINTS } from './game/levels/l04/data';
 import { createLevel4 } from './game/levels/l04/logic';
 import { L05_HINTS } from './game/levels/l05/data';
 import { L06_HINTS } from './game/levels/l06/data';
+import { L07_HINTS } from './game/levels/l07/data';
 import { createLevel5 } from './game/levels/l05/logic';
 import { createLevel6 } from './game/levels/l06/logic';
 import { createLevel6Single } from './game/levels/l06/single';
@@ -501,7 +502,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           openNote(e.id);
           break;
         case 'save':
-          gs.saveCheckpoint(e.checkpoint, { ...e.levelState });
+          gs.saveCheckpoint(e.checkpoint, { ...e.levelState }, e.ghosts);
           eventLog.push(`save:${e.checkpoint ?? 'null'}`);
           break;
         case 'say':
@@ -1115,8 +1116,10 @@ function hintStep(
     | 'door'
     | 'open'
     | 'gate'
-    | 'bridge',
+    | 'bridge'
+    | 'echo',
 ): HintStep {
+  if (id === 'echo') return L07_HINTS.echo;
   if (id === 'open' || id === 'gate' || id === 'bridge') return L06_HINTS[id];
   if (id === 'key' || id === 'stuck' || id === 'door') return L05_HINTS[id];
   if (id === 'beam' || id === 'rope') return L04_HINTS[id];

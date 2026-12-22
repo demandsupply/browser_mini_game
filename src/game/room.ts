@@ -4,6 +4,7 @@ import type { InputState } from '../core/input';
 import type { TileMap } from '../core/map/parseMap';
 import type { CollisionWorld } from '../core/physics/collide';
 import type { TextKey } from '../i18n/keys';
+import type { GhostRecording } from '../core/save/schema';
 import type { PipState } from './entities/pip';
 
 /** Things a level asks the application to do (sound, saving, dialogues). */
@@ -31,6 +32,8 @@ export type LevelEvent =
       readonly t: 'save';
       readonly checkpoint: string | null;
       readonly levelState: Readonly<Record<string, unknown>>;
+      /** Level 7: the recordings to keep (replaces the saved ones); absent = unchanged. */
+      readonly ghosts?: readonly GhostRecording[];
     }
   /** A bubble above Pip (in the canvas or on the page) with the standard lifetime. */
   | { readonly t: 'say'; readonly key: TextKey }
@@ -52,6 +55,7 @@ export type LevelEvent =
         | 'open'
         | 'gate'
         | 'bridge'
+        | 'echo'
         | null;
     };
 
@@ -93,6 +97,36 @@ export interface LevelView {
   readonly level5: Level5View | null;
   /** Extra drawing data of level 6, `null` elsewhere. */
   readonly level6: Level6View | null;
+  /** Extra drawing data of level 7, `null` elsewhere. */
+  readonly level7: Level7View | null;
+}
+
+/** What the scene draws for level 7 (GDD 8.7). */
+export interface Level7View {
+  /** Cycle being played (1-based). */
+  readonly cycle: number;
+  readonly ticksLeft: number;
+  /** Ticks left of the cycle banner (0 when hidden). */
+  readonly banner: number;
+  readonly echoes: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly vx: number;
+    readonly facing: -1 | 1;
+    readonly grounded: boolean;
+  }[];
+  readonly ancestors: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly facing: -1 | 1;
+    readonly anim: 'run' | 'jump' | 'idle';
+  }[];
+  readonly ancestorAlpha: number;
+  readonly plates: { readonly a: boolean; readonly b: boolean };
+  readonly door: { readonly open: boolean; readonly everOpened: boolean };
+  readonly guided: boolean;
+  /** Bolt King is shown on the door platform. */
+  readonly king: boolean;
 }
 
 /** What the scene and the application draw for level 6 (GDD 8.6). */

@@ -192,3 +192,31 @@ describe('reload counter', () => {
     expect(store.load(1, 1).save.stats.reloads).toBe(1);
   });
 });
+
+describe('saveCheckpoint with ghosts', () => {
+  const g1 = { cycle: 1, ticks: 3, rle: [[2, 3]] as [number, number][] };
+  const g2 = { cycle: 2, ticks: 2, rle: [[0, 2]] as [number, number][] };
+
+  it('replaces the ghosts when given, keeps them when omitted', () => {
+    const { gs, store } = make();
+    gs.jumpTo(7, null, 'it', 1, 1);
+    gs.saveCheckpoint('cycle', { cycle: 1, guided: false }, [g1]);
+    expect(gs.save().ghosts).toEqual([g1]);
+    gs.saveCheckpoint('cycle', { cycle: 1, guided: false });
+    expect(gs.save().ghosts).toEqual([g1]);
+    gs.saveCheckpoint('cycle', { cycle: 2, guided: false }, [g1, g2]);
+    expect(gs.save().ghosts).toEqual([g1, g2]);
+    gs.saveCheckpoint('cycle', { cycle: 3, guided: true }, []);
+    expect(gs.save().ghosts).toEqual([]);
+    expect(store.load(1, 1).save.checkpoint).toBe('cycle');
+  });
+
+  it('stores a deep copy, so later mutation of the input does not leak in', () => {
+    const { gs } = make();
+    gs.jumpTo(7, null, 'it', 1, 1);
+    const src = [{ cycle: 1, ticks: 3, rle: [[2, 3]] as [number, number][] }];
+    gs.saveCheckpoint('cycle', { cycle: 1, guided: false }, src);
+    src[0]?.rle.push([0, 9]);
+    expect(gs.save().ghosts[0]?.rle).toEqual([[2, 3]]);
+  });
+});

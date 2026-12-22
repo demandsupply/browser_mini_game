@@ -1,5 +1,5 @@
 import { createEventBus, type EventBus } from '../core/events';
-import { defaultSave, type LevelId, type SaveV1 } from '../core/save/schema';
+import { defaultSave, type GhostRecording, type LevelId, type SaveV1 } from '../core/save/schema';
 import type { LoadStatus, SaveStore } from '../core/save/store';
 import type { Lang } from '../i18n/i18n';
 import type { NavType } from '../services/types';
@@ -45,7 +45,11 @@ export interface GameState {
   /** Stores the player's name (GDD 8.1) and saves. */
   setName(name: string): void;
   /** Saves a checkpoint of the current level with its level state (GDD 7.1). */
-  saveCheckpoint(id: string | null, levelState: Record<string, unknown>): void;
+  saveCheckpoint(
+    id: string | null,
+    levelState: Record<string, unknown>,
+    ghosts?: readonly GhostRecording[],
+  ): void;
   /** Counts a death (GDD 8.0). */
   addDeath(): void;
   /** Moves on to the next level without a loading screen (GDD 8.1): fresh checkpoint and level state. */
@@ -58,6 +62,10 @@ export interface GameState {
   toTitle(): void;
   /** Test hook: jumps to a level with a coherent save (PIANO 2.2). */
   jumpTo(level: number, checkpoint: string | null, lang: Lang, seed: number, now: number): void;
+}
+
+function copyGhost(g: GhostRecording): GhostRecording {
+  return { cycle: g.cycle, ticks: g.ticks, rle: g.rle.map(([m, c]) => [m, c]) };
 }
 
 /** True when the save holds a game in progress (GDD 6.3 "Continua"). */
@@ -140,8 +148,8 @@ export function createGameState(o: GameStateOptions): GameState {
       save = { ...save, name };
       persist();
     },
-    saveCheckpoint(id, levelState) {
-      save = { ...save, checkpoint: id, levelState };
+    saveCheckpoint(id, levelState, ghosts) {
+      save = { ...save, checkpoint: id, levelState, ...(ghosts ? { ghosts: ghosts.map(copyGhost) } : {}) };
       persist();
     },
     addDeath() {
