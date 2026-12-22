@@ -1,16 +1,16 @@
 {
   "versione": 1,
-  "fase": "F18",
-  "passo": "chiusura",
+  "fase": "F19",
+  "passo": "inizio",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
-  "giri_fase": 10,
+  "giri_fase": 0,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: verify:full verde in verifica-finale",
+  "ultimo_esito": "orchestratore: chiusura F18 squash+tag",
   "fasi_completate": [
     "F01",
     "F02",
@@ -31,7 +31,8 @@
     "F14",
     "F15",
     "F16",
-    "F17"
+    "F17",
+    "F18"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -40,5 +41,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-22T00:36:09.806Z"
+  "aggiornato": "2026-12-22T00:36:39.382Z"
 }
