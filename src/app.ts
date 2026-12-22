@@ -47,6 +47,8 @@ import { L05_HINTS } from './game/levels/l05/data';
 import { L06_HINTS } from './game/levels/l06/data';
 import { L07_HINTS } from './game/levels/l07/data';
 import { L08_HINTS } from './game/levels/l08/data';
+import { L09_HINTS } from './game/levels/l09/data';
+import { createLevel9 } from './game/levels/l09/logic';
 import { createLevel5 } from './game/levels/l05/logic';
 import { createLevel6 } from './game/levels/l06/logic';
 import { createLevel7 } from './game/levels/l07/logic';
@@ -286,6 +288,14 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         playerName: () => gs.save().name ?? i18n.t('ui.name.default'),
         checkpoint: save.checkpoint,
         levelState: save.levelState,
+      });
+    }
+    if (gs.level() === 9) {
+      return createLevel9({
+        checkpoint: save.checkpoint,
+        levelState: save.levelState,
+        rng: createRng(save.seed).fork('l09'),
+        bubbleTicks,
       });
     }
     return createTestRoom();
@@ -535,7 +545,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           eventLog.push(`bubble:${e.key}`);
           break;
         case 'hint-step':
-          hints.start(e.id === null ? null : hintStep(e.id));
+          hints.start(e.id === null ? null : hintStep(e.id, gs.level()));
           if (e.id === null) hintBubbles.hide();
           break;
         case 'reload':
@@ -629,7 +639,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   function emitTitleStep(): void {
     const view = room.current.titleView();
     if (!view) return;
-    const full = i18n.t('titolo.l03.scroll', { ...textParams(), code: formatCode(view.code) });
+    const full = i18n.t(view.scrollKey, { ...textParams(), code: formatCode(view.code) });
     const win = normTitle(titleWindow(full, scroller.step()));
     lastWindow = win;
     services.title.set(win);
@@ -1126,6 +1136,8 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
   if (level === 5) return L05_HINTS[checkpoint === 'key' ? 'door' : 'key'];
   if (level === 4) return L04_HINTS[checkpoint === 'c1' ? 'rope' : 'beam'];
   if (level === 8) return checkpoint === 'door' ? L08_HINTS.loop : null;
+  // Level 9 emits its own `hint-step` events, also when resuming.
+  if (level === 9) return null;
   if (level === 3)
     return L03_HINTS[checkpoint === 'title' ? 'title' : checkpoint === 'gate' ? 'exit' : 'sneak'];
   return null;
@@ -1151,8 +1163,11 @@ function hintStep(
     | 'echo'
     | 'gravity'
     | 'name'
-    | 'loop',
+    | 'loop'
+    | 'dodge',
+  level: number | null,
 ): HintStep {
+  if (id === 'dodge' || (level === 9 && id === 'title')) return L09_HINTS[id];
   if (id === 'echo') return L07_HINTS.echo;
   if (id === 'gravity' || id === 'name' || id === 'loop') return L08_HINTS[id];
   if (id === 'open' || id === 'gate' || id === 'bridge') return L06_HINTS[id];

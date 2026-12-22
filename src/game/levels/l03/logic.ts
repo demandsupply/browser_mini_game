@@ -437,7 +437,14 @@ export function createLevel3(opts: Level3Options): Level3 {
     where,
     titleView(): TitleView {
       const inTitle = phase === 'title' || phase === 'opening';
-      return { scroll, code, keypad, mirror: (aid && inTitle) || (L.mirrorAlways && inTitle), face };
+      return {
+        scroll,
+        code,
+        keypad,
+        mirror: (aid && inTitle) || (L.mirrorAlways && inTitle),
+        face,
+        scrollKey: 'titolo.l03.scroll',
+      };
     },
     setWindow: () => [],
     setVirtualWidth: () => [],

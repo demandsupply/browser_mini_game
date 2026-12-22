@@ -305,6 +305,7 @@ export const LEVEL_SKY: Readonly<Record<number, number>> = {
   6: 0x4a4e69,
   7: 0x4a4e69,
   8: 0x0b0f14,
+  9: 0x1a0f14,
 };
 
 /** GDD 8.2: level 2 numbers (ticks unless noted; positions in stage px). */
@@ -558,4 +559,47 @@ export const LEVEL8 = {
     door: 0xff6b8b,
     cage: 0x7fdbca,
   },
+} as const;
+
+/** GDD 8.9: level 9, room 1 (the arena): trial 1 (bolts) and the numbers of trial 2. Ticks unless noted; px of the stage. */
+export const LEVEL9 = {
+  bannerTicks: 90,
+  /** The king announces the wave and aims this long before the first bolt. */
+  leadTicks: 60,
+  /** Pause between waves (2 s). */
+  gapTicks: 120,
+  /** Pause after a hit before the wave restarts. */
+  hitPauseTicks: 120,
+  waves: [
+    { count: 5, interval: 72, shock: false },
+    { count: 8, interval: 48, shock: false },
+    { count: 10, interval: 48, shock: true },
+  ] as readonly { readonly count: number; readonly interval: number; readonly shock: boolean }[],
+  /** Flight of a bolt in ticks (1.2 s); with the S3 aid 1.6 s. */
+  flightTicks: 72,
+  aidFlightTicks: 96,
+  /** Centre of the bolt at the throw (projectile of frame `throw` f2) and of its landing. */
+  origin: { x: 448, y: 126 },
+  landY: 236,
+  vy0: -200,
+  /** Half side of the 6 x 6 hitbox of a bolt. */
+  boltHalf: 3,
+  /** Vertical speed after the bounce, as a fraction of the impact speed. */
+  bounceFactor: 0.35,
+  /** The throw animation starts this many ticks before the bolt leaves and lasts `throwAnimTicks`. */
+  throwLeadTicks: 15,
+  throwAnimTicks: 23,
+  shock: {
+    firstTick: 180,
+    everyTicks: 180,
+    size: 8,
+    startX: 352,
+    speed: 2,
+    floorY: 240,
+    endX: 16,
+  },
+  hit: { vx: 150, vy: -180, stunTicks: 18, hurtTicks: 24 },
+  /** Fallbacks (GDD 8.9): the S3 aid active from the start; the title mirror always visible. */
+  aidFromStart: false as boolean,
+  mirrorAlways: false as boolean,
 } as const;

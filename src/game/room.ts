@@ -60,6 +60,7 @@ export type LevelEvent =
         | 'gravity'
         | 'name'
         | 'loop'
+        | 'dodge'
         | null;
     };
 
@@ -107,6 +108,36 @@ export interface LevelView {
   readonly level7: Level7View | null;
   /** Extra drawing data of level 8, absent elsewhere. */
   readonly level8?: Level8View | null;
+  /** Extra drawing data of level 9, absent elsewhere. */
+  readonly level9?: Level9View | null;
+}
+
+/** What the scene draws for level 9 (GDD 8.9). */
+export interface Level9View {
+  /** Room being played (1-6). */
+  readonly room: number;
+  /** Bolt King on the throne (room 1), or `null` when absent. Position of his feet; `animT` counts ticks of the animation. */
+  readonly king: {
+    readonly x: number;
+    readonly y: number;
+    readonly anim: 'idle' | 'talk' | 'throw' | 'angry' | 'tired';
+    readonly animT: number;
+  } | null;
+  /** Bolts in flight or bouncing (centre of the 8 x 8 sprite). */
+  readonly bolts: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly age: number;
+    readonly bounce: boolean;
+  }[];
+  /** Shock waves: left edge of the 8 x 8 wave on the floor. */
+  readonly shocks: readonly { readonly x: number }[];
+  /** 0 = gate closed, 1 = fully raised. */
+  readonly gateLift: number;
+  /** The "up" prompt shown on the tube. */
+  readonly tubePrompt: boolean;
+  /** Ticks left of the `hurt` pose of Pip. */
+  readonly pipHurt: number;
 }
 
 /** What the scene draws for level 8 (GDD 8.8). */
@@ -252,6 +283,8 @@ export interface TitleView {
   readonly mirror: boolean;
   /** The favicon is Pip's face. */
   readonly face: boolean;
+  /** Text key of the scrolling title (level 3 or level 9). */
+  readonly scrollKey: 'titolo.l03.scroll' | 'titolo.l09.scroll';
 }
 
 /** Where Pip is: in the canvas, on the HTML page, or nowhere (level 2 transitions). */

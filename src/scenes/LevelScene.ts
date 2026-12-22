@@ -31,6 +31,7 @@ import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
 import { FONT_TEXT, FONT_TITLE } from '../render/fonts';
 import { TUBE_COL } from '../game/levels/l03/data';
 import { BRIDGE } from '../game/levels/l05/data';
+import { buildLevel9, drawLevel9, type Level9Objects } from '../game/levels/l09/view';
 import type { SceneBridge } from './bridge';
 
 export const LEVEL_SCENE_KEY = 'Level';
@@ -108,6 +109,8 @@ interface Built {
     door: Phaser.GameObjects.Container;
     cage: Phaser.GameObjects.Graphics;
   } | null;
+  /** Level 9: king, bolts, waves. */
+  l9: Level9Objects | null;
   l4: {
     g: Phaser.GameObjects.Graphics;
     tiles: Phaser.GameObjects.TileSprite[];
@@ -188,6 +191,7 @@ export class LevelScene extends Phaser.Scene {
       l6: null,
       l7: null,
       l8: null,
+      l9: null,
       l4: null,
     };
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
@@ -221,6 +225,8 @@ export class LevelScene extends Phaser.Scene {
       return b;
     }
     const level3 = view.level3 !== null;
+    const tubes = level3 || (view.level9 ?? null) !== null;
+    if ((view.level9 ?? null) !== null) b.l9 = buildLevel9(this, add);
     if (view.level5 !== null) b.l5 = this.buildLevel5(add);
     if (view.level6 !== null) b.l6 = this.buildLevel6(add);
     if (view.level7 !== null) b.l7 = this.buildLevel7(add);
@@ -237,18 +243,18 @@ export class LevelScene extends Phaser.Scene {
         if (b.l7 && this.buildLevel7Cell(b.l7, ch, col, row, add)) continue;
         if (ch === '#') tile(map.at(col, row - 1) === '#' ? 'tile_ground_fill' : 'tile_ground_top');
         else if (ch === '=') tile('tile_brick');
-        else if (level3 && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
+        else if (tubes && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
         else if (level3 && ch === 'A') {
           add(this.add.rectangle(x, y, TILE, TILE, 0x000000, LEVEL3_NOOK_ALPHA).setOrigin(0, 0).setDepth(1));
-        } else if (level3 && ch === 'K') {
+        } else if (tubes && ch === 'K') {
           add(
             this.add
               .image(x + 2, y, 'obj_keypad')
               .setOrigin(0, 0)
               .setDepth(1),
           );
-        } else if (level3 && ch === 'G') b.gate.push({ img: tile('obj_gate').setDepth(1), y });
-        else if (level3 && ch === 'D') {
+        } else if (tubes && ch === 'G') b.gate.push({ img: tile('obj_gate').setDepth(1), y });
+        else if (tubes && ch === 'D') {
           add(
             this.add
               .image(x, y + TILE - 32, 'obj_door')
@@ -889,7 +895,14 @@ export class LevelScene extends Phaser.Scene {
     const built = this.built;
     const ticks = bridge.ticks();
     const pip = room.pip();
-    this.pip.setTexture(pipFrameKey(pip, ticks, view?.pose ?? 'normal', view?.dead ?? false));
+    this.pip.setTexture(
+      pipFrameKey(
+        pip,
+        ticks,
+        view?.pose ?? 'normal',
+        (view?.dead ?? false) || (view?.level9?.pipHurt ?? 0) > 0,
+      ),
+    );
     this.pip.setVisible(view?.pipInCanvas ?? true);
     this.cameras.main.setBackgroundColor(LEVEL_SKY[bridge.levelNumber()] ?? SKY);
     // Sprite 12 x 16 over a hitbox 10 x 15 centred in x, feet aligned.
@@ -911,6 +924,7 @@ export class LevelScene extends Phaser.Scene {
     this.drawLevel6(view, built);
     this.drawLevel7(view, built, ticks);
     this.drawLevel8(view, built, ticks);
+    if (view.level9 && built.l9) drawLevel9(this, built.l9, view.level9, built.gate, ticks);
     for (const [id, img] of built.blocks) {
       img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
     }
