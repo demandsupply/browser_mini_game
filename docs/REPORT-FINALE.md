@@ -1,6 +1,6 @@
 # Report finale — *Sono ancora qui / Still Here* 1.0.0
 
-> Bozza scritta sul branch `fase/F32`. La sezione "Deploy" è da completare dall'orchestratore in `chiusura`, dopo tag, deploy e verifica del sito.
+> Report definitivo: il deploy è stato completato e verificato.
 
 ## Cosa è stato fatto
 - Gioco da browser desktop in 10 livelli in cui Pip esce un passo alla volta dal gioco, dalla pagina e dalla scheda del browser. Il browser è la meccanica principale: titolo della scheda, favicon, ridimensionamento, ricarica, seconda scheda (livello 6), visibilità della pagina, console degli sviluppatori.
@@ -104,4 +104,8 @@ Nessuna (`fasi_saltate: []`).
 - Scegliere tag, prezzo e pubblicazione; controllare la pagina in IT e EN.
 
 ## Deploy
-_Da completare dall'orchestratore: tag `v1.0.0`, esito di `gh workflow run deploy.yml --ref main`, URL, esito di `curl … still-here-version`, `prod-smoke`._
+- Tag `v1.0.0` e `fase-F32` creati su `main` e spinti su `origin`.
+- `gh workflow run deploy.yml --ref main`: esecuzione 51025724326, conclusione `success`.
+- URL: https://demandsupply.github.io/browser_mini_game/
+- Meta `still-here-version` = 1.0.0 trovato con curl.
+- `BASE_URL=<URL> npx playwright test --project=prod-smoke`: 2 test verdi. Lo spec usava percorsi assoluti (`/`), che con un URL con sotto-percorso puntavano alla radice del dominio; ora usa percorsi relativi (`./`).

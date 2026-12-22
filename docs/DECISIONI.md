@@ -409,3 +409,10 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 - Decisione: versione `1.0.0` in `package.json`, `package-lock.json`, `index.html`; aggiornati di conseguenza `e2e/prod-smoke.spec.ts` e `scripts/__tests__/project-config.test.ts`, che verificavano `0.0.0`. Report scritto con tutte le sezioni richieste; la sezione Deploy resta da completare in `chiusura`. Nel report i limiti noti sono dedotti dalle voci di DECISIONI.
 - Motivazione: soluzione più semplice che soddisfa i criteri.
 - Conseguenze: `package.json`, `package-lock.json`, `index.html`, `e2e/prod-smoke.spec.ts`, `scripts/__tests__/project-config.test.ts`, `docs/REPORT-FINALE.md`.
+
+## D-064 — F32: spec prod-smoke con percorsi relativi
+- Data: 2026-12-22 · Fase: F32 · Tipo: correzione-documenti
+- Contesto: `BASE_URL=https://demandsupply.github.io/browser_mini_game/` faceva fallire `prod-smoke`: `goto('/')` ignora il sotto-percorso del sito.
+- Decisione: lo spec usa `./` e `./?level=5`.
+- Motivazione: soluzione più semplice che soddisfa i criteri di accettazione di F32.
+- Conseguenze: `e2e/prod-smoke.spec.ts`; verde sia sul sito pubblico sia in locale.
