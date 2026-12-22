@@ -162,3 +162,11 @@ export class Raster {
     return { width: this.width, height: this.height, data: this.data };
   }
 }
+
+/** Luminance of a 0xrrggbb colour as a grey colour (GDD 4.2, palette G). */
+export function greyNumber(colour: number): number {
+  const y = Math.round(
+    0.299 * ((colour >> 16) & 255) + 0.587 * ((colour >> 8) & 255) + 0.114 * (colour & 255),
+  );
+  return (y << 16) | (y << 8) | y;
+}

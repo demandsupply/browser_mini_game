@@ -663,3 +663,24 @@ export const LEVEL10 = {
   floorColour: 0xc8c3b8,
   pipDesaturate: 0.3,
 } as const;
+
+/** GDD 10.1: post-game scene (level 1, first screen, greyscale) and the note of Pip. */
+export const POST_VIEW = {
+  /** Columns of level 1 shown (0-31). */
+  cols: 32,
+  /** Tile position of Pip's note (Pip's start). */
+  noteCol: 2,
+  noteRow: 14,
+  /** Note sprite scale (10 x 12 -> 20 x 24 logical px). */
+  noteScale: 2,
+  /** Vertical float of the note (logical px) and its period (ticks). */
+  floatAmp: 2,
+  floatPeriodTicks: 90,
+  /** Each handwritten line is rotated by a random angle within +/- this many degrees. */
+  lineTiltDeg: 0.5,
+  paper: '#fffdf5',
+  ink: '#2b1d0e',
+  inkSizePx: 22,
+  /** Theme request of the music box (GDD 5.4). */
+  musicBoxBpm: 70,
+} as const;

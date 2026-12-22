@@ -753,3 +753,43 @@ input:focus-visible {
 .l9-countdown button {
   pointer-events: auto;
 }
+
+/* Pip's note in the post-game (GDD 10.1) */
+.post-note-spot {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.post-note-spot[hidden] {
+  display: none;
+}
+.post-note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 560px;
+  box-sizing: border-box;
+  padding: 16px 24px 20px;
+  transform: translate(-50%, -50%);
+  background-color: #fffdf5;
+  background-image: repeating-linear-gradient(0deg, transparent 0 27px, #c8d8e8 27px 28px);
+  color: #2b1d0e;
+  border: 2px solid #808080;
+  box-shadow: 4px 4px 0 #000;
+  font-family: 'VT323', monospace;
+  font-size: 22px;
+  line-height: 28px;
+}
+.post-note[hidden] {
+  display: none;
+}
+.post-note-title {
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+.post-note-body {
+  margin-bottom: 14px;
+}

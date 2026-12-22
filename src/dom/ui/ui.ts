@@ -293,7 +293,12 @@ export function createUi(host: UiHost): Ui {
     }
     rows.push(
       button('settings-back', t('ui.menu.back'), () => {
-        api.back();
+        // Opened alone (reduced menu of the post-game): closes the panel.
+        if (stack.length > 1) api.back();
+        else {
+          api.hide();
+          host.onChange();
+        }
       }),
     );
     return { root: panel('settings', 'ui.settings.title', rows), focus: 'setting-lang-it' };

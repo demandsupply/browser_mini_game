@@ -11,6 +11,7 @@ import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   PHYSICS,
+  POST_VIEW,
   SESSION,
   STAGE,
 } from './config';
@@ -26,6 +27,7 @@ import { el } from './dom/ui/dom';
 import { createBubbles } from './dom/ui/bubble';
 import { createDialogueUi } from './dom/ui/dialogue';
 import { createNoteOverlay, type NoteId } from './dom/ui/note';
+import { createPostNote } from './dom/ui/post-note';
 import { createHintScheduler, type HintStep } from './core/hints/scheduler';
 import { createConsoleMessages, type ConsoleMessages } from './console-api/messages';
 import { createPipApi } from './console-api/pip';
@@ -80,6 +82,7 @@ import {
 } from './core/glitch/director';
 import { mountFrameCrack } from './dom/ui/frame-crack';
 import type { SceneBridge } from './scenes/bridge';
+import { POST_SCENE_KEY, PostScene } from './scenes/PostScene';
 import { LEVEL_SCENE_KEY, LevelScene, pipFrameKey } from './scenes/LevelScene';
 import { TITLE_SCENE_KEY, TitleScene } from './scenes/TitleScene';
 import type { AudioState } from './audio/engine';
@@ -148,7 +151,8 @@ export interface App {
   audio(): { state: AudioState; theme: string | null };
 }
 
-const sceneFor = (screen: Screen): string => (screen === 'level' ? LEVEL_SCENE_KEY : TITLE_SCENE_KEY);
+const sceneFor = (screen: Screen): string =>
+  screen === 'level' ? LEVEL_SCENE_KEY : screen === 'post' ? POST_SCENE_KEY : TITLE_SCENE_KEY;
 
 export function startApp(deps: { services: Services; test: TestOptions | null; audio: AudioEngine }): App {
   const { services, test } = deps;
@@ -480,6 +484,20 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       syncKeys();
     },
   });
+  const postNote = createPostNote({
+    i18n,
+    layer: dialogueLayer,
+    rng: createRng(seed).fork('post-note'),
+    params: textParams,
+    onOpen: () => {
+      director.play({ id: 'ticket', bpm: POST_VIEW.musicBoxBpm, once: true });
+      eventLog.push('post-note:open');
+    },
+    onClose: () => {
+      director.play(null);
+      eventLog.push('post-note:close');
+    },
+  });
   const hints = createHintScheduler({
     fast: () => gs.save().settings.fastHints,
     ...(test?.hintFactor != null ? { scale: test.hintFactor } : {}),
@@ -741,13 +759,16 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   }
   function updateFavicon(): void {
     const lvl = gs.level() ?? 1;
+    const post = gs.screen() === 'post';
     const face = levelOpen() && (lvl >= 4 || room.current.titleView()?.face === true);
     // Level 10 armed: the face blinks every second on the wall clock (GDD 8.10).
-    const kind: FaviconKind = !face
-      ? 'coin'
-      : (endingArmed() ? byeBlink : Math.floor(simTicks / LEVEL3.faviconBlinkTicks) % 2 === 1)
-        ? 'face-closed'
-        : 'face';
+    const kind: FaviconKind = post
+      ? 'empty'
+      : !face
+        ? 'coin'
+        : (endingArmed() ? byeBlink : Math.floor(simTicks / LEVEL3.faviconBlinkTicks) % 2 === 1)
+          ? 'face-closed'
+          : 'face';
     if (kind === faviconKind) return;
     faviconKind = kind;
     services.favicon.set(faviconCanvas(kind));
@@ -941,7 +962,9 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           ? ui.current() === 'pause'
             ? i18n.t('titolo.paused')
             : i18n.t('titolo.level', { n: Math.max(lvl ?? 1, 1) })
-          : i18n.t('titolo.menu');
+          : gs.screen() === 'post'
+            ? i18n.t('titolo.post')
+            : i18n.t('titolo.menu');
     services.title.set(titleOn && lastWindow !== null ? lastWindow : text);
     updateFavicon();
   };
@@ -1009,8 +1032,12 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       chrome();
     },
     onEscape: (current) => {
-      if (current === 'pause') {
+      if (current === 'pause' || (current === 'settings' && gs.screen() === 'post')) {
         ui.hide();
+        chrome();
+      } else if (current === null && gs.screen() === 'post' && !postNote.isOpen()) {
+        // Reduced menu of the post-game (GDD 6.4): language, reduce glitches, mute.
+        ui.show('settings');
         chrome();
       } else if (
         current === null &&
@@ -1061,6 +1088,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     glitchDirector.setContext(
       screen === 'level' ? Math.max(gs.level() ?? 1, 1) : screen === 'post' ? 'post' : 'menu',
     );
+    postNote.setActive(screen === 'post');
     dialogue.setLevel(screen === 'level' ? gs.level() : null);
     presetFrameCrack();
     applyFrameCrack();
@@ -1092,6 +1120,21 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     gs.updateSettings({ muted: !gs.save().settings.muted });
     applyAudioSettings();
     ui.refresh();
+  });
+
+  // E or Enter opens the note of Pip in the post-game (GDD 10.1), unless a panel has the keyboard.
+  window.addEventListener('keydown', (e) => {
+    if ((e.code !== 'KeyE' && e.code !== 'Enter') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (gs.screen() !== 'post' || ui.isOpen() || postNote.isOpen()) return;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    if (
+      target &&
+      /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName) &&
+      target.dataset.testid !== 'post-note'
+    )
+      return;
+    e.preventDefault();
+    postNote.open();
   });
 
   // H repeats the last unlocked hint (GDD 7.3), only while playing.
@@ -1133,7 +1176,12 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     backgroundColor: '#6ec6ff',
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
     scale: { mode: Phaser.Scale.NONE, zoom: STAGE.canvasWidth / LOGICAL_WIDTH },
-    scene: [new BootScene(() => sceneFor(gs.screen())), new TitleScene(bridge), new LevelScene(bridge)],
+    scene: [
+      new BootScene(() => sceneFor(gs.screen())),
+      new TitleScene(bridge),
+      new LevelScene(bridge),
+      new PostScene(bridge),
+    ],
   });
 
   gs.changes.on(() => {
@@ -1141,7 +1189,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     syncScreen();
     if (readyScene !== null && readyScene !== key) {
       readyScene = null;
-      for (const s of [TITLE_SCENE_KEY, LEVEL_SCENE_KEY]) game.scene.stop(s);
+      for (const s of [TITLE_SCENE_KEY, LEVEL_SCENE_KEY, POST_SCENE_KEY]) game.scene.stop(s);
       game.scene.start(key);
     }
   });
