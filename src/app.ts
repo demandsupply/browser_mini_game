@@ -112,6 +112,8 @@ export interface App {
   ready(): boolean;
   /** Test-only: texts drawn in the canvas by level 8. */
   level8Texts(): { comments: string[]; code: string[] } | null;
+  /** Test-only: p95 of the last 600 tick durations (ms) and the objects alive in the level scene. */
+  perf(): { tickMsP95: number; activeObjects: number };
   ticks(): number;
   room(): Room;
   /** Runs `n` fixed ticks regardless of real time (manual mode of the test API). */
@@ -174,6 +176,8 @@ function withoutEffects(f: GlitchFrame): GlitchFrame {
     started: [],
   };
 }
+
+const PERF_SAMPLES = 600;
 
 export function startApp(deps: { services: Services; test: TestOptions | null; audio: AudioEngine }): App {
   const { services, test } = deps;
@@ -252,9 +256,16 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   mountLangButton(stage.headerTools, i18n);
 
   const keys = createKeyReader(window);
+  // Test build only: durations of the last ticks, for the performance spec.
+  const tickMs = new Float64Array(PERF_SAMPLES);
+  let tickMsCount = 0;
   const stepper = createStepper(
     () => {
-      tick();
+      if (test) {
+        const t0 = performance.now();
+        tick();
+        tickMs[tickMsCount++ % PERF_SAMPLES] = performance.now() - t0;
+      } else tick();
     },
     { manual: test?.manual ?? false },
   );
@@ -1240,6 +1251,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     ui,
     stage,
     ready: () => readyScene === sceneFor(gs.screen()),
+    perf() {
+      const n = Math.min(tickMsCount, PERF_SAMPLES);
+      const sorted = Array.from(tickMs.subarray(0, n)).sort((a, b) => a - b);
+      const lvl = game.scene.getScene(LEVEL_SCENE_KEY) as LevelScene | null;
+      const active = lvl && game.scene.isActive(LEVEL_SCENE_KEY) ? lvl.children.length : 0;
+      return { tickMsP95: sorted[Math.max(0, Math.ceil(n * 0.95) - 1)] ?? 0, activeObjects: active };
+    },
     level8Texts() {
       const scene = game.scene.getScene(LEVEL_SCENE_KEY) as LevelScene | null;
       return scene && game.scene.isActive(LEVEL_SCENE_KEY) ? scene.level8Texts() : null;

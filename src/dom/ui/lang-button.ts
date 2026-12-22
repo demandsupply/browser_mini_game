@@ -13,7 +13,6 @@ export function mountLangButton(host: HTMLElement, i18n: I18n): () => void {
         type: 'button',
         class: 'lang-toggle',
         testid: 'lang-toggle',
-        'aria-label': i18n.t('ui.lang.toggle_label'),
         title: i18n.t('ui.lang.toggle_label'),
       },
       span('it'),

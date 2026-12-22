@@ -44,7 +44,7 @@ export function createNoteOverlay(deps: NoteDeps): NoteOverlay {
     instant: deps.instant ?? false,
   });
 
-  const title = el('div', { class: 'note-title' });
+  const title = el('div', { class: 'note-title', id: 'note-title' });
   const date = el('div', { class: 'note-date', testid: 'note-date' });
   const text = el('div', { class: 'note-text', testid: 'note-text', 'aria-live': 'polite' });
   const closeBtn = button('note-close', '', () => {
@@ -52,7 +52,13 @@ export function createNoteOverlay(deps: NoteDeps): NoteOverlay {
   });
   const root = el(
     'section',
-    { class: 'note', testid: 'note', role: 'dialog', 'aria-modal': 'true' },
+    {
+      class: 'note',
+      testid: 'note',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': 'note-title',
+    },
     title,
     date,
     text,

@@ -56,8 +56,14 @@ export function createNameWindow(deps: { i18n: I18n; layer: HTMLElement }): Name
     sync();
     const next = el(
       'section',
-      { class: 'panel name-dialog', testid: 'name-dialog', role: 'dialog', 'aria-modal': 'true' },
-      el('h2', { class: 'panel-title' }, i18n.t('ui.name.title')),
+      {
+        class: 'panel name-dialog',
+        testid: 'name-dialog',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': 'name-dialog-title',
+      },
+      el('h2', { class: 'panel-title', id: 'name-dialog-title' }, i18n.t('ui.name.title')),
       el(
         'div',
         { class: 'panel-body' },

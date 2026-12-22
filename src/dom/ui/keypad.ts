@@ -34,10 +34,15 @@ export function createKeypad(deps: KeypadDeps): Keypad {
   // The layer starts below the 56 px header of the stage.
   const toLayer = (y: number): string => `${String(y - 56)}px`;
 
-  const root = el('div', { class: 'keypad', testid: 'keypad', role: 'dialog' });
+  const root = el('div', {
+    class: 'keypad',
+    testid: 'keypad',
+    role: 'dialog',
+    'aria-labelledby': 'keypad-title',
+  });
   root.style.cssText = `left:${String(box.x)}px;top:${toLayer(box.y)};width:${String(box.w)}px;height:${String(box.h)}px`;
   root.hidden = true;
-  const title = el('div', { class: 'keypad-title' });
+  const title = el('div', { class: 'keypad-title', id: 'keypad-title' });
   const display = el('div', { class: 'keypad-display', testid: 'keypad-display' });
   const grid = el('div', { class: 'keypad-grid' });
   const mirror = el('div', { class: 'title-mirror', testid: 'title-mirror' });

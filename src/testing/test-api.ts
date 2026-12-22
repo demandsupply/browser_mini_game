@@ -98,7 +98,7 @@ export function attach(app: App): void {
         glitch: app.glitch(),
         tab: app.tabState(),
         audio: { ...app.audio(), muted: save.settings.muted },
-        perf: { tickMsP95: 0, activeObjects: 0 },
+        perf: app.perf(),
       };
     },
     player() {

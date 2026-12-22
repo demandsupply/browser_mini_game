@@ -71,8 +71,14 @@ export function createUi(host: UiHost): Ui {
   const panel = (id: PanelId, titleKey: TextKey, body: (Node | string)[], variant = ''): HTMLElement =>
     el(
       'section',
-      { class: `panel ${variant}`.trim(), testid: `panel-${id}`, role: 'dialog', 'aria-modal': 'true' },
-      el('h2', { class: 'panel-title' }, t(titleKey)),
+      {
+        class: `panel ${variant}`.trim(),
+        testid: `panel-${id}`,
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': `panel-title-${id}`,
+      },
+      el('h2', { class: 'panel-title', id: `panel-title-${id}` }, t(titleKey)),
       el('div', { class: 'panel-body' }, ...body),
     );
 
@@ -151,7 +157,7 @@ export function createUi(host: UiHost): Ui {
     return {
       root: el(
         'section',
-        { class: 'panel panel-menu', testid: 'panel-menu', role: 'menu' },
+        { class: 'panel panel-menu', testid: 'panel-menu' },
         el('p', { class: 'press', testid: 'title-press' }, t('ui.title.press')),
         el('div', { class: 'col' }, ...items),
       ),
@@ -189,8 +195,14 @@ export function createUi(host: UiHost): Ui {
   const buildPause = (): Built => ({
     root: el(
       'section',
-      { class: 'panel', testid: 'panel-pause', role: 'dialog', 'aria-modal': 'true' },
-      el('h2', { class: 'panel-title' }, t('ui.menu.resume')),
+      {
+        class: 'panel',
+        testid: 'panel-pause',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': 'panel-title-pause',
+      },
+      el('h2', { class: 'panel-title', id: 'panel-title-pause' }, t('ui.menu.resume')),
       el(
         'div',
         { class: 'panel-body col' },
