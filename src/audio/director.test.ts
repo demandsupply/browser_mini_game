@@ -3,6 +3,7 @@ import { createRng } from '../core/rng';
 import { createFakeClock } from '../services/clock.fake';
 import { createDirector, HIDDEN_FADE_S, PUMP_MS } from './director';
 import { createFakeAudio } from './fake';
+import { AUDIO_MAJOR } from '../config';
 
 function setup() {
   const engine = createFakeAudio();
@@ -149,5 +150,76 @@ describe('director fadeOut', () => {
     expect(engine.volumes.music).toBe(0.8);
     clock.advance(6000);
     expect(d.theme()).toBe('T1');
+  });
+});
+
+describe('director transitions (F28)', () => {
+  it('the hidden tab keeps the master up in level 6 only', () => {
+    const { engine, d } = setup();
+    d.keepWhenHidden(true);
+    d.setHidden(true);
+    expect(engine.master.target).toBe(1);
+    d.keepWhenHidden(false);
+    expect(engine.master.target).toBe(0);
+    expect(engine.master.fade).toBe(HIDDEN_FADE_S);
+    expect(HIDDEN_FADE_S).toBeLessThanOrEqual(0.5);
+  });
+
+  it('slowStop slows T1, drops it up to an octave and then stops', () => {
+    const { engine, clock, d } = setup();
+    d.unlock();
+    d.play({ id: 'T1' });
+    const before = engine.notes.length;
+    d.slowStop(2);
+    for (let t = 0; t < 4; t += PUMP_MS / 1000) {
+      engine.setTime(t);
+      clock.advance(PUMP_MS);
+    }
+    expect(d.theme()).toBeNull();
+    const lead = engine.notes.slice(before).filter((n) => n.inst === 'square');
+    expect(lead.length).toBeGreaterThan(0);
+    const starts = lead.map((n) => n.start);
+    const first = (starts[1] ?? 0) - (starts[0] ?? 0);
+    const final = (starts[starts.length - 1] ?? 0) - (starts[starts.length - 2] ?? 0);
+    expect(final).toBeGreaterThan(first);
+    const last = lead[lead.length - 1];
+    expect(last?.detune ?? 0).toBeLessThan(-300);
+    expect(last?.detune ?? 0).toBeGreaterThanOrEqual(-1200);
+    expect(Math.max(...engine.notes.map((n) => n.start))).toBeLessThan(2.2);
+  });
+});
+
+describe('T5M after the bow (GDD 5.4)', () => {
+  it('plays 8 bars in major, then fades out in 4 s and goes silent', () => {
+    const { clock, d } = setup();
+    d.unlock();
+    d.play({ id: 'T5M' });
+    expect(AUDIO_MAJOR.fadeS).toBe(4);
+    const barsMs = ((AUDIO_MAJOR.bars * 4 * 60) / AUDIO_MAJOR.bpm) * 1000;
+    // The app schedules exactly this call after the 8 bars.
+    let faded = false;
+    clock.after(barsMs, () => {
+      if (d.theme() === 'T5M') {
+        faded = true;
+        d.fadeOut(AUDIO_MAJOR.fadeS);
+      }
+    });
+    clock.advance(barsMs - 1);
+    expect(faded).toBe(false);
+    clock.advance(1);
+    expect(faded).toBe(true);
+    expect(d.theme()).toBe('T5M');
+    clock.advance(AUDIO_MAJOR.fadeS * 500);
+    expect(d.theme()).toBe('T5M');
+    clock.advance(AUDIO_MAJOR.fadeS * 500 + PUMP_MS);
+    expect(d.theme()).toBeNull();
+  });
+
+  it('a theme chosen in the meantime replaces T5M', () => {
+    const { d } = setup();
+    d.unlock();
+    d.play({ id: 'T5M' });
+    d.play({ id: 'T6', level: 10 });
+    expect(d.theme()).toBe('T6');
   });
 });

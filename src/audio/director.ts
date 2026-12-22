@@ -3,7 +3,7 @@ import { AUDIO_DEFAULTS } from '../config';
 import type { Rng } from '../core/rng';
 import type { ClockService } from '../services/types';
 import type { AudioEngine, AudioState } from './engine';
-import { createSequencer, type Sequencer } from './logic/sequencer';
+import { createSequencer, LOOKAHEAD_S, type Sequencer } from './logic/sequencer';
 import { BLIP_PIP_CENTS, type SfxKey } from './logic/sfx-defs';
 import { THEMES, TICKET_THEME, vibratoCentsForLevel, type Theme, type ThemeId } from './logic/themes';
 
@@ -42,7 +42,11 @@ export interface Director {
   stop(): void;
   /** Fades the music out in `seconds` (the sound effects stay), then silences it and restores the volume (GDD 5.4, 8.10). */
   fadeOut(seconds: number): void;
+  /** Slows the music down to a stop in `seconds`, lowering the pitch by an octave (GDD 5.4, end of level 1). */
+  slowStop(seconds: number): void;
   settings(s: AudioSettings): void;
+  /** Level 6: the music keeps playing in a hidden tab (GDD 5.1). */
+  keepWhenHidden(keep: boolean): void;
   setHidden(hidden: boolean): void;
   sfx(key: SfxKey): void;
   /** Id of the theme that should be playing (`null` = silence). */
@@ -59,6 +63,7 @@ export function createDirector(deps: { engine: AudioEngine; clock: ClockService;
   let running: { req: ThemeRequest; seq: Sequencer } | null = null;
   let muted = false;
   let hidden = false;
+  let keepHidden = false;
   let fade = MUTE_FADE_S;
   let musicVolume: number = AUDIO_DEFAULTS.music;
   let cancelFade: (() => void) | null = null;
@@ -69,7 +74,7 @@ export function createDirector(deps: { engine: AudioEngine; clock: ClockService;
   };
 
   const applyMaster = (): void => {
-    engine.setMaster(muted || hidden ? 0 : 1, fade);
+    engine.setMaster(muted || (hidden && !keepHidden) ? 0 : 1, fade);
   };
 
   const themeOf = (req: ThemeRequest): Theme => (req.id === 'ticket' ? TICKET_THEME : THEMES[req.id]);
@@ -126,6 +131,28 @@ export function createDirector(deps: { engine: AudioEngine; clock: ClockService;
         engine.setMusicVolume(musicVolume * (1 - n / steps));
       });
       cancelFade = stop;
+    },
+    slowStop(seconds) {
+      if (!running) {
+        desired = null;
+        return;
+      }
+      const at = engine.currentTime() + LOOKAHEAD_S;
+      running.seq.slowStop(at, seconds);
+      // The theme is released once the ramp is over; a new request replaces it before.
+      const req = running.req;
+      const stopSlow = clock.every(PUMP_MS, () => {
+        if (engine.currentTime() < at + seconds && desired === req) return;
+        stopSlow();
+        if (desired === req) {
+          desired = null;
+          running = null;
+        }
+      });
+    },
+    keepWhenHidden(keep) {
+      keepHidden = keep;
+      applyMaster();
     },
     stop() {
       desired = null;

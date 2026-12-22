@@ -50,3 +50,26 @@ test('mute survives a reload and the context stays locked until a gesture', asyn
   expect((await audio(page)).state).not.toBe('running');
   expect(errors).toEqual([]);
 });
+
+for (const [level, theme] of [
+  [1, 'T1'],
+  [3, 'T2'],
+  [6, 'T3'],
+  [8, 'T4'],
+  [9, 'T5'],
+  [10, 'T6'],
+] as const) {
+  test(`level ${level} starts with theme ${theme} and no audio errors`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await open(page, `?level=${level}&manual=1&fast=1&seed=1&lang=it`);
+    await expect.poll(async () => (await audio(page)).theme).toBe(theme);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('level 10 armed: the music is silent', async ({ page }) => {
+  const errors = collectErrors(page);
+  await open(page, '?level=10&checkpoint=armed&manual=1&fast=1&seed=1&lang=it');
+  await expect.poll(async () => (await audio(page)).theme).toBeNull();
+  expect(errors).toEqual([]);
+});

@@ -14,14 +14,16 @@ import {
   POST_VIEW,
   SESSION,
   STAGE,
+  AUDIO_MAJOR,
+  AUDIO_SLOW_STOP_S,
 } from './config';
 import { makeInput } from './core/input';
 import { createRng } from './core/rng';
 import { createSaveStore } from './core/save/store';
 import { createLeader } from './core/tabs/leader';
-import { createDirector, DEFAULT_AUDIO_SETTINGS, TITLE_VOLUME, type ThemeRequest } from './audio/director';
+import { createDirector, DEFAULT_AUDIO_SETTINGS } from './audio/director';
 import type { AudioEngine } from './audio/engine';
-import { themeForLevel } from './audio/logic/themes';
+import { musicFor } from './audio/music-for';
 import { mountOverlays } from './dom/ui/overlays';
 import { el } from './dom/ui/dom';
 import { createBubbles } from './dom/ui/bubble';
@@ -596,8 +598,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           eventLog.push('death');
           break;
         case 'music-stop':
-          // Ripiego (DECISIONI): the slow-down glide is replaced by a stop.
-          director.play(null);
+          director.slowStop(AUDIO_SLOW_STOP_S);
           break;
         case 'dialogue': {
           const owner = room.current;
@@ -620,6 +621,9 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           break;
         case 'music':
           director.play({ id: 'T5M' });
+          services.clock.after(((AUDIO_MAJOR.bars * 4 * 60) / AUDIO_MAJOR.bpm) * 1000, () => {
+            if (director.theme() === 'T5M') director.fadeOut(AUDIO_MAJOR.fadeS);
+          });
           eventLog.push('music:major');
           break;
         case 'console':
@@ -1080,6 +1084,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     if (panel) ui.show(panel);
     else ui.hide();
     prevMask = 0;
+    director.keepWhenHidden(inLevel6());
     director.play(
       screen === 'level' && gs.level() === 1 && gs.save().checkpoint === LEVEL1.flagCheckpointId
         ? null
@@ -1136,6 +1141,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     director.setHidden(hidden);
   });
   director.setHidden(documentHidden);
+  director.keepWhenHidden(inLevel6());
   // M mutes or unmutes (GDD 5.1), unless the player is typing.
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyM' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -1361,16 +1367,4 @@ function hintStep(
   if (id === 'key' || id === 'stuck' || id === 'door') return L05_HINTS[id];
   if (id === 'beam' || id === 'rope') return L04_HINTS[id];
   return id === 'sneak' || id === 'title' || id === 'exit' ? L03_HINTS[id] : L02_HINTS[id];
-}
-
-/** Music of each screen (GDD 5.4): T1 quiet on the title, one theme per group of levels, silence afterwards. */
-function musicFor(screen: Screen, level: number | null, armed = false): ThemeRequest | null {
-  if (screen === 'level') {
-    // Level 10 with the ending armed: the music has faded out and must not come back (GDD 5.4).
-    if (level === 10 && armed) return null;
-    const n = Math.max(level ?? 1, 1);
-    return { id: themeForLevel(n), level: n };
-  }
-  if (screen === 'post' || screen === 'iframe') return null;
-  return { id: 'T1', volume: TITLE_VOLUME, title: true };
 }

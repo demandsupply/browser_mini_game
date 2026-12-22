@@ -48,6 +48,10 @@ export const SAVE = {
 
 /** GDD 5.1: audio defaults. */
 export const AUDIO_DEFAULTS = { music: 0.5, sfx: 0.7 } as const;
+/** GDD 5.4: T1 slows to a stop (and drops an octave) in this many seconds after the flag of level 1. */
+export const AUDIO_SLOW_STOP_S = 2;
+/** GDD 5.4: after the king steps aside T5 plays in D major for 8 bars (90 BPM, 4 beats each), then fades out in 4 s. */
+export const AUDIO_MAJOR = { bars: 8, bpm: 90, fadeS: 4 } as const;
 
 /** GDD 7.4 / 8.6: multi-tab protocol (PIANO 1.4, F05). */
 export const TABS = {

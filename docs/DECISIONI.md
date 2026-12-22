@@ -374,3 +374,10 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 - Decisione: `DialogueUi` riceve `pipAnchor`; se Pip (testa) cade nella fascia del box in basso (con margine `DIALOGUE_BOX.avoidMargin`) il box si sposta in alto (`DIALOGUE_BOX.topY`), stessa x e larghezza. Il livello 2 resta in alto a sinistra. I fumetti (`bubble.ts`) sono vincolati ai limiti del livello in x e y.
 - Motivazione: regola generale che rispetta i momenti chiave del GDD senza cambiare la posizione di riferimento del box.
 - Conseguenze: `src/dom/ui/dialogue.ts`, `src/dom/ui/bubble.ts`, `src/app.ts`, `src/config.ts`; gli screenshot dei momenti chiave sono rigenerati (update snapshots).
+
+## D-059 — F28: transizioni audio reali e eccezione del livello 6
+- Data: 2026-12-22 · Fase: F28 · Tipo: autonoma
+- Contesto: il ripiego di D-038 sostituiva il rallentamento di T1 con uno stop; GDD 5.4 e PIANO F28 chiedono transizioni vere e l'eccezione del livello 6 per la scheda nascosta (GDD 5.1).
+- Decisione: (1) `Sequencer.slowStop(at, s)`: tempo che scende linearmente a 0 BPM in 2 s (`AUDIO_SLOW_STOP_S`), con le note successive abbassate fino a -12 semitoni (detune); le note oltre la fine della rampa non suonano e il tema viene rilasciato (`theme()` torna `null`). `Director.slowStop` lo applica all'evento `music-stop` del livello 1 (il ripiego non serve più). (2) `Director.keepWhenHidden(true)` nel livello 6: la scheda nascosta non abbassa il master; negli altri livelli il master scende a 0 in 0,3 s (`HIDDEN_FADE_S`, entro il limite di 0,5 s). (3) T5 in maggiore: dopo 8 battute a 90 BPM (`AUDIO_MAJOR`) la musica sfuma in 4 s. (4) `musicFor` spostata in `src/audio/music-for.ts` per testare il tema di ogni livello. Livello 6 deciso con `inLevel6()` dell'app; non implementato il playback rate del lead al ridimensionamento del livello 4 (non elencato tra i criteri di F28).
+- Motivazione: seguire il GDD con la soluzione più semplice e testabile con `audio/fake.ts`.
+- Conseguenze: `src/audio/{director,music-for}.ts`, `src/audio/logic/sequencer.ts`, `src/app.ts`, `src/config.ts`, test relativi.
