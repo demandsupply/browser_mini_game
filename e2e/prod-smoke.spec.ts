@@ -20,6 +20,6 @@ test('production page carries the CSP and the version meta', async ({ page }) =>
     'content',
     /script-src 'self'/,
   );
-  await expect(page.locator('meta[name="still-here-version"]')).toHaveAttribute('content', '0.0.0');
+  await expect(page.locator('meta[name="still-here-version"]')).toHaveAttribute('content', '1.0.0');
   await expect(page).toHaveTitle('Sono ancora qui');
 });

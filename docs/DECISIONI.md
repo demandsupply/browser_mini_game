@@ -402,3 +402,10 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 - Decisione: (1) URL = `https://demandsupply.github.io/browser_mini_game/` da `gh repo view` (owner `demandsupply`, repo `browser_mini_game`). (2) `README.md` e `docs/itch/{pagina-it,page-en}.md` copiati dal GDD §11 con `{URL}` sostituito; la riga "Immagini" rimanda ai file di `docs/itch/`. (3) `scripts/screenshots.mjs --itch` copia i 5 screenshot da `e2e/__screenshots__` e genera `cover.png` ritagliando `l1-look` in basso a destra (dove sta Pip) e riducendo a 630 × 500, con decoder/encoder PNG minimale su `node:zlib` (nessuna dipendenza nuova); `--itch --check` verifica presenza e dimensioni (copertina esatta, schermate almeno 640 × 360). (4) Licenze: aggiunte `public/licenses/OFL-press-start-2p.txt` e `OFL-vt323.txt` come copie dei file esistenti (`*-OFL.txt` mantenuti, per non rompere eventuali riferimenti).
 - Motivazione: soluzione più semplice che soddisfa i criteri.
 - Conseguenze: `README.md`, `docs/itch/`, `public/licenses/`, `scripts/screenshots.mjs`.
+
+## D-063 — F32: versione 1.0.0 e bozza del report finale
+- Data: 2026-12-22 · Fase: F32 · Tipo: autonoma
+- Contesto: PIANO F32 chiede la versione `1.0.0` in `package.json` e nel meta `still-here-version`, e la bozza di `docs/REPORT-FINALE.md`.
+- Decisione: versione `1.0.0` in `package.json`, `package-lock.json`, `index.html`; aggiornati di conseguenza `e2e/prod-smoke.spec.ts` e `scripts/__tests__/project-config.test.ts`, che verificavano `0.0.0`. Report scritto con tutte le sezioni richieste; la sezione Deploy resta da completare in `chiusura`. Nel report i limiti noti sono dedotti dalle voci di DECISIONI.
+- Motivazione: soluzione più semplice che soddisfa i criteri.
+- Conseguenze: `package.json`, `package-lock.json`, `index.html`, `e2e/prod-smoke.spec.ts`, `scripts/__tests__/project-config.test.ts`, `docs/REPORT-FINALE.md`.

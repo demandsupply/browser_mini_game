@@ -72,9 +72,9 @@ describe('package.json (PIANO F01)', () => {
 
 describe('index.html', () => {
   const html = fs.readFileSync('index.html', 'utf8');
-  it('has a stage, CSP without unsafe-eval, and version meta 0.0.0', () => {
+  it('has a stage, CSP without unsafe-eval, and version meta 1.0.0', () => {
     expect(html).toContain('data-testid="stage"');
-    expect(html).toContain('<meta name="still-here-version" content="0.0.0"');
+    expect(html).toContain('<meta name="still-here-version" content="1.0.0"');
     const csp = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(html)?.[1] ?? '';
     expect(csp).toContain("script-src 'self'");
     expect(csp).not.toContain('unsafe-eval');
