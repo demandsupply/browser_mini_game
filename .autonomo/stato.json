@@ -1,16 +1,16 @@
 {
   "versione": 1,
-  "fase": "F26B",
-  "passo": "chiusura",
+  "fase": "F27",
+  "passo": "inizio",
   "passo_rientro": null,
-  "ciclo_review": 2,
+  "ciclo_review": 0,
   "tentativi_fix": 0,
   "sblocco_usato": false,
   "ripiego": false,
   "giri_fase": 8,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: verify:full verde in verifica-finale F26B",
+  "ultimo_esito": "orchestratore: chiusura F26B (squash, tag fase-F26B)",
   "fasi_completate": [
     "F01",
     "F02",
@@ -41,7 +41,8 @@
     "F24",
     "F24B",
     "F25",
-    "F26"
+    "F26",
+    "F26B"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -50,5 +51,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-22T05:50:48.690Z"
+  "aggiornato": "2026-12-22T05:51:20.334Z"
 }
