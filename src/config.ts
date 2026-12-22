@@ -482,6 +482,12 @@ export const LEVEL7 = {
   nearTiles: 3,
   /** Lifetime of a bubble when the application does not provide one. */
   bubbleTicks: 180,
+  clock: { size: 16, color: '#22d3ee', y: 4, flickerSeconds: 5 },
+  banner: { size: 16, y: 40 },
+  /** Echoes: all colored `#9be7ff`, alpha 0.45; ancestors `#c8c8c8` (GDD 3.1). */
+  echoAlpha: 0.45,
+  echoTint: 0x9be7ff,
+  ancestorTint: 0xc8c8c8,
   ancestors: {
     count: 20,
     /** Each path lasts 4 s. */

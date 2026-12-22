@@ -48,6 +48,7 @@ import { L06_HINTS } from './game/levels/l06/data';
 import { L07_HINTS } from './game/levels/l07/data';
 import { createLevel5 } from './game/levels/l05/logic';
 import { createLevel6 } from './game/levels/l06/logic';
+import { createLevel7 } from './game/levels/l07/logic';
 import { createLevel6Single } from './game/levels/l06/single';
 import { mountLevel6Panel } from './dom/ui/level6-panel';
 import { mountFakeAlert } from './dom/ui/fake-alert';
@@ -264,6 +265,15 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           visibility: services.visibility,
           lifecycle: services.lifecycle,
         },
+        bubbleTicks,
+      });
+    }
+    if (gs.level() === 7) {
+      return createLevel7({
+        checkpoint: save.checkpoint,
+        levelState: save.levelState,
+        ghosts: save.ghosts,
+        rng: createRng(save.seed).fork('l07'),
         bubbleTicks,
       });
     }

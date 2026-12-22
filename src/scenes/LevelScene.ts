@@ -4,6 +4,7 @@ import {
   LEVEL3,
   LEVEL4,
   LEVEL5,
+  LEVEL7,
   LEVEL_SKY,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -14,6 +15,7 @@ import type { PipState } from '../game/entities/pip';
 import type { TextKey } from '../i18n/keys';
 import type { Level4View, LevelView } from '../game/room';
 import { L04_Y } from '../game/levels/l04/data';
+import { PLATE_A_CELL, PLATE_B_CELL } from '../game/levels/l07/data';
 import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
 import { FONT_TITLE } from '../render/fonts';
 import { TUBE_COL } from '../game/levels/l03/data';
@@ -75,6 +77,17 @@ interface Built {
     bridge: { img: Phaser.GameObjects.Image; col: number }[];
     statues: Phaser.GameObjects.Graphics;
     dark: Phaser.GameObjects.Rectangle;
+  } | null;
+  /** Level 7: plates, door, king, the clock, the cycle banner and the pools of echoes and ancestors. */
+  l7: {
+    plateA: Phaser.GameObjects.Image;
+    plateB: Phaser.GameObjects.Image;
+    door: Phaser.GameObjects.Image;
+    king: Phaser.GameObjects.Image;
+    clock: Phaser.GameObjects.Text;
+    banner: Phaser.GameObjects.Text;
+    echoes: Phaser.GameObjects.Image[];
+    ancestors: Phaser.GameObjects.Image[];
   } | null;
   l4: {
     g: Phaser.GameObjects.Graphics;
@@ -154,6 +167,7 @@ export class LevelScene extends Phaser.Scene {
       king: null,
       l5: null,
       l6: null,
+      l7: null,
       l4: null,
     };
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
@@ -185,6 +199,7 @@ export class LevelScene extends Phaser.Scene {
     const level3 = view.level3 !== null;
     if (view.level5 !== null) b.l5 = this.buildLevel5(add);
     if (view.level6 !== null) b.l6 = this.buildLevel6(add);
+    if (view.level7 !== null) b.l7 = this.buildLevel7(add);
     if (level3) this.buildLevel3(b, map, add);
     for (let row = 0; row < map.rows; row++) {
       for (let col = 0; col < map.cols; col++) {
@@ -195,6 +210,7 @@ export class LevelScene extends Phaser.Scene {
           add(this.add.image(x, y, key).setOrigin(0, 0).setDepth(0));
         if (b.l5 && this.buildLevel5Cell(b.l5, ch, col, row, add)) continue;
         if (b.l6 && this.buildLevel6Cell(b.l6, ch, col, row, add)) continue;
+        if (b.l7 && this.buildLevel7Cell(b.l7, ch, col, row, add)) continue;
         if (ch === '#') tile(map.at(col, row - 1) === '#' ? 'tile_ground_fill' : 'tile_ground_top');
         else if (ch === '=') tile('tile_brick');
         else if (level3 && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
@@ -315,6 +331,130 @@ export class LevelScene extends Phaser.Scene {
     l5.key.setPosition(v.key.x, v.key.y);
     l5.cp.setTexture(v.cp.active ? 'obj_checkpoint_on' : 'obj_checkpoint_off');
     l5.black.setVisible(v.blackout);
+  }
+
+  /** Level 7: the objects are created here and moved by `drawLevel7`. */
+  private buildLevel7(add: <T extends Phaser.GameObjects.GameObject>(o: T) => T): NonNullable<Built['l7']> {
+    const L = LEVEL7;
+    const text = (size: number, color: string): Phaser.GameObjects.Text =>
+      add(
+        this.add
+          .text(LOGICAL_WIDTH / 2, 0, '', { fontFamily: FONT_TITLE, fontSize: `${String(size)}px`, color })
+          .setOrigin(0.5, 0)
+          .setScrollFactor(0)
+          .setDepth(20),
+      );
+    const ghostImage = (alpha: number, tint: number): Phaser.GameObjects.Image =>
+      add(
+        this.add
+          .image(0, 0, 'pip_idle_0')
+          .setOrigin(0, 0)
+          .setDepth(4)
+          .setTintMode(Phaser.TintModes.FILL)
+          .setTint(tint)
+          .setAlpha(alpha),
+      );
+    return {
+      plateA: add(this.add.image(0, 0, 'obj_pad').setOrigin(0, 0).setDepth(1)),
+      plateB: add(this.add.image(0, 0, 'obj_pad').setOrigin(0, 0).setDepth(1)),
+      door: add(this.add.image(0, 0, 'obj_door_locked').setOrigin(0, 0).setDepth(1)),
+      king: add(this.add.image(0, 0, 'bullone_idle_0').setOrigin(0, 1).setDepth(1).setVisible(false)),
+      clock: text(L.clock.size, L.clock.color).setY(L.clock.y),
+      banner: text(L.banner.size, L.clock.color).setY(L.banner.y).setVisible(false),
+      echoes: [0, 1, 2].map(() => ghostImage(L.echoAlpha, L.echoTint).setVisible(false)),
+      ancestors: Array.from({ length: L.ancestors.count }, () =>
+        ghostImage(L.ancestors.alpha[0], L.ancestorTint).setDepth(0),
+      ),
+    };
+  }
+
+  /** Places the static objects of level 7; true when the character was handled. */
+  private buildLevel7Cell(
+    l7: NonNullable<Built['l7']>,
+    ch: string,
+    col: number,
+    row: number,
+    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
+  ): boolean {
+    const x = col * TILE;
+    const y = row * TILE;
+    switch (ch) {
+      case 'a':
+      case 'b': {
+        const plate = ch === 'a' ? l7.plateA : l7.plateB;
+        plate.setPosition(x, y + TILE - LEVEL7.plateH);
+        return true;
+      }
+      case 'D':
+        l7.door.setPosition(x, y + TILE - 32);
+        l7.king.setPosition(x - 28, y + TILE);
+        return true;
+      case 'N':
+        add(
+          this.add
+            .image(x + 3, y + 4, 'obj_note')
+            .setOrigin(0, 0)
+            .setDepth(1),
+        );
+        return true;
+      case 'P':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private drawLevel7(view: LevelView, built: Built, ticks: number): void {
+    const v = view.level7;
+    const l7 = built.l7;
+    if (!v || !l7) return;
+    const L = LEVEL7;
+    l7.plateA.setTexture(v.plates.a ? 'obj_pad_pressed' : 'obj_pad');
+    l7.plateB.setTexture(v.plates.b ? 'obj_pad_pressed' : 'obj_pad');
+    l7.plateA.setY((PLATE_A_CELL.row + 1) * TILE - (v.plates.a ? 2 : LEVEL7.plateH));
+    l7.plateB.setY((PLATE_B_CELL.row + 1) * TILE - (v.plates.b ? 2 : LEVEL7.plateH));
+    l7.door.setTexture(v.door.open ? 'obj_door_open' : 'obj_door_locked');
+    l7.king.setVisible(v.king).setTexture(`bullone_idle_${String(Math.floor(ticks / 40) % 2)}`);
+    // The "broken" digital clock: the seconds left, flickering in the last ones.
+    const seconds = Math.ceil(v.ticksLeft / 60);
+    const flicker = !this.bridge.reduceGlitch() && seconds <= L.clock.flickerSeconds && ticks % 12 < 3;
+    l7.clock.setText(String(seconds).padStart(2, '0')).setAlpha(flicker ? 0.35 : 1);
+    l7.banner.setVisible(v.banner > 0);
+    if (v.banner > 0) l7.banner.setText(this.bridge.i18n.t('l07.cycle_banner', { n: v.cycle }));
+    const sprite = (
+      img: Phaser.GameObjects.Image,
+      g: { x: number; y: number; facing: -1 | 1 },
+      key: string,
+    ): void => {
+      img
+        .setTexture(key)
+        .setPosition(g.x - (PHYSICS.spriteW - PHYSICS.hitboxW) / 2, g.y + PHYSICS.hitboxH - PHYSICS.spriteH)
+        .setFlipX(g.facing < 0);
+    };
+    l7.echoes.forEach((img, i) => {
+      const e = v.echoes[i];
+      img.setVisible(e !== undefined);
+      if (!e) return;
+      const moving = Math.abs(e.vx) > 5;
+      const key = !e.grounded
+        ? 'pip_jump_0'
+        : moving
+          ? `pip_walk_${String(Math.floor(ticks / 6) % 4)}`
+          : `pip_idle_${String(Math.floor(ticks / 30) % 2)}`;
+      sprite(img, e, key);
+    });
+    l7.ancestors.forEach((img, i) => {
+      const a = v.ancestors[i];
+      img.setVisible(a !== undefined).setAlpha(v.ancestorAlpha);
+      if (!a) return;
+      const key =
+        a.anim === 'jump'
+          ? 'pip_jump_0'
+          : a.anim === 'run'
+            ? `pip_walk_${String(Math.floor(ticks / 6) % 4)}`
+            : `pip_idle_${String(Math.floor(ticks / 30) % 2)}`;
+      sprite(img, a, key);
+    });
   }
 
   /** Level 6: the shy objects are placed by `drawLevel6`. */
@@ -621,6 +761,7 @@ export class LevelScene extends Phaser.Scene {
     this.drawLevel4(view, built, ticks);
     this.drawLevel5(view, built);
     this.drawLevel6(view, built);
+    this.drawLevel7(view, built, ticks);
     for (const [id, img] of built.blocks) {
       img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
     }
