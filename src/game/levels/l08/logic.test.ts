@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PHYSICS } from '../../../config';
+import { LEVEL8, PHYSICS } from '../../../config';
 import { Action, makeInput } from '../../../core/input';
 import { createPipApi } from '../../../console-api/pip';
 import type { PhysicsParams } from '../../../core/physics/params';
@@ -20,7 +20,11 @@ import {
   FLOOR_RECT,
   lineRect,
   L08_MAP,
+  COMMENTS,
 } from './data';
+import type { LevelEvent } from '../../room';
+import enJson from '../../../i18n/en.json';
+import itJson from '../../../i18n/it.json';
 import { createLevel8, sameName, type Level8 } from './logic';
 
 const none = makeInput(0, 0);
@@ -327,5 +331,137 @@ describe('level 8 edge cases from the GDD', () => {
     const b = newRoom();
     expect(b.entity('gravity')).toEqual({ value: 1400 });
     expect(b.entity('cage')).toEqual({ open: false });
+  });
+});
+
+describe('story, hints and checkpoints of level 8', () => {
+  const collect = (room: Level8, n: number): LevelEvent[] => {
+    const all: LevelEvent[] = [];
+    for (let i = 0; i < n; i++) all.push(...room.tick(none));
+    return all;
+  };
+  const dropEvents = (room: Level8, n: number): LevelEvent[] => {
+    const r = lineRect(lineN(n));
+    const pip = room.pip() as { x: number; y: number };
+    pip.x = r.x + 4;
+    pip.y = r.y - 30 - PHYSICS.hitboxH;
+    return collect(room, 40);
+  };
+
+  it('opens with the intro dialogue and the gravity hints', () => {
+    const ev = newRoom().tick(none);
+    expect(ev).toContainEqual({ t: 'dialogue', keys: ['l08.intro.01', 'l08.intro.02', 'l08.intro.03'] });
+    expect(ev).toContainEqual({ t: 'hint-step', id: 'gravity' });
+  });
+
+  it('says the gap line on line 4 with gravity 1400, and the gravity line on the first change', () => {
+    const room = newRoom();
+    expect(dropEvents(room, 4)).toContainEqual({ t: 'say', key: 'l08.gap.01' });
+    const ev = dropEvents(room, 2);
+    expect(ev).toContainEqual({ t: 'say', key: 'l08.gravity.01' });
+    expect(ev).toContainEqual({ t: 'hint-step', id: 'name' });
+  });
+
+  it('saves the door checkpoint with the name, then the cage checkpoint with the loop', () => {
+    const room = newRoom('Ada');
+    dropEvents(room, 2);
+    const door = dropEvents(room, 5);
+    expect(door).toContainEqual({ t: 'say', key: 'l08.name.03' });
+    expect(door).toContainEqual({ t: 'hint-step', id: 'loop' });
+    expect(door).toContainEqual({
+      t: 'save',
+      checkpoint: 'door',
+      levelState: { gravity: 700, nameSet: true, loop: true },
+    });
+    const cage = dropEvents(room, 8);
+    expect(cage).toContainEqual({ t: 'say', key: 'l08.loop.03' });
+    expect(cage).toContainEqual({ t: 'hint-step', id: null });
+    expect(cage.some((e) => e.t === 'save' && e.checkpoint === 'cage')).toBe(true);
+  });
+
+  it('restarts from the checkpoints with the values that made them', () => {
+    const door = createLevel8({ playerName: () => 'Ada', checkpoint: 'door', levelState: {} });
+    expect(door.entity('gravity')).toEqual({ value: 700 });
+    expect(door.entity('door')).toEqual({ open: true });
+    expect(door.entity('cage')).toEqual({ open: false });
+    expect(door.pip().y + PHYSICS.hitboxH).toBe(lineRect(lineN(6)).y);
+    expect(door.tick(none).some((e) => e.t === 'dialogue')).toBe(false);
+    const cage = createLevel8({ playerName: () => 'Ada', checkpoint: 'cage', levelState: {} });
+    expect(cage.entity('cage')).toEqual({ open: true });
+    expect(cage.pip().y + PHYSICS.hitboxH).toBe(lineRect(lineN(8)).y);
+    collect(cage, 30);
+    expect(cage.entity('cage')).toEqual({ open: true });
+  });
+
+  it('with the aid on, E on an editable line changes the value', () => {
+    const room = newRoom();
+    const r = lineRect(lineN(2));
+    const pip = room.pip() as { x: number; y: number };
+    pip.x = r.x + 4;
+    pip.y = r.y - PHYSICS.hitboxH;
+    collect(room, 5);
+    room.setAid(true);
+    room.tick(makeInput(Action.Interact, 0));
+    expect(room.entity('gravity')).toEqual({ value: 700 });
+  });
+
+  it('shows the last dialogue on line 11 and the portrait bubble near row 13', () => {
+    const room = newRoom();
+    const ev = dropEvents(room, 11);
+    expect(ev).toContainEqual({ t: 'dialogue', keys: ['l08.last.01', 'l08.last.02'] });
+    expect(ev).toContainEqual({ t: 'say', key: 'l08.portrait.01' });
+  });
+});
+
+describe('comments of level 8', () => {
+  it('are 17 translated lines that fit the canvas', () => {
+    expect(COMMENTS).toHaveLength(17);
+    for (const c of COMMENTS) {
+      for (const lang of ['it', 'en'] as const) {
+        const text = (lang === 'it' ? itJson : enJson)[c.key];
+        expect(text.length).toBeLessThanOrEqual(60);
+      }
+    }
+  });
+});
+
+describe('comments of level 8 against the GDD table', () => {
+  const start = gdd.indexOf('**Commenti di Marco**');
+  const section = gdd.slice(start, gdd.indexOf('**Soluzione.**', start));
+  const expected: { row: number; key: string }[] = [];
+  for (const m of section.matchAll(/^\| (\d+) \| `(l08\.c\d+)`/gm)) {
+    expected.push({ row: Number(m[1]), key: m[2] ?? '' });
+  }
+
+  it('parses the table of the GDD (sanity)', () => {
+    expect(expected.length).toBe(14);
+  });
+
+  it('uses the keys and rows of the GDD', () => {
+    const byKey = new Map(COMMENTS.map((c) => [c.key as string, c.row]));
+    for (const e of expected) expect(byKey.get(e.key), e.key).toBe(e.row);
+    expect(byKey.get('l08.c15a')).toBe(8);
+    expect(byKey.get('l08.c15b')).toBe(9);
+    expect(byKey.get('l08.c15c')).toBe(10);
+  });
+
+  it('never shares a row with a line of code', () => {
+    const codeRows = new Set(CODE_LINES.map((l) => l.row));
+    for (const c of COMMENTS) expect(codeRows.has(c.row), c.key).toBe(false);
+  });
+
+  it('starts at column 2 and puts the portrait at x 200, y 192, 2x', () => {
+    expect(LEVEL8.commentCol).toBe(2);
+    expect(LEVEL8.portrait).toEqual({ x: 200, y: 192, scale: 2 });
+  });
+
+  it('has texts that are comments in both languages and differ between them', () => {
+    const it_ = itJson as Record<string, string>;
+    const en_ = enJson as Record<string, string>;
+    for (const c of COMMENTS) {
+      expect(it_[c.key]?.startsWith('//'), c.key).toBe(true);
+      expect(en_[c.key]?.startsWith('//'), c.key).toBe(true);
+      expect(it_[c.key], c.key).not.toBe(en_[c.key]);
+    }
   });
 });

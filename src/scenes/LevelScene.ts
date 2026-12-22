@@ -25,6 +25,7 @@ import {
   EXIT_RECT,
   FLOOR_RECT,
   gapRect,
+  COMMENTS,
 } from '../game/levels/l08/data';
 import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
 import { FONT_TEXT, FONT_TITLE } from '../render/fonts';
@@ -102,6 +103,8 @@ interface Built {
   /** Level 8: the text of each code line (rebuilt when it changes), the value highlight, the door and the cage. */
   l8: {
     lines: { segs: Phaser.GameObjects.Text[]; shown: string; box: Phaser.GameObjects.Rectangle }[];
+    comments: Phaser.GameObjects.Text[];
+    portrait: Phaser.GameObjects.Image;
     door: Phaser.GameObjects.Container;
     cage: Phaser.GameObjects.Graphics;
   } | null;
@@ -321,7 +324,21 @@ export class LevelScene extends Phaser.Scene {
     }
     cage.fillRect(cageRect.x, cageRect.y + 6, cageRect.w, 2);
     add(this.add.image(EXIT_RECT.x, EXIT_RECT.y, 'obj_door').setOrigin(0, 0).setDepth(1));
+    const comments = COMMENTS.map((c) =>
+      add(
+        this.add
+          .text(LEVEL8.commentCol * LEVEL8.cellW, c.row * LEVEL8.cellH, '', style(C.comment))
+          .setOrigin(0, 0)
+          .setDepth(1),
+      ),
+    );
+    const P = LEVEL8.portrait;
+    const portrait = add(
+      this.add.image(P.x, P.y, 'marco_portrait').setOrigin(0, 0).setScale(P.scale).setDepth(1),
+    );
     return {
+      comments,
+      portrait,
       lines: v.lines.map(() => ({
         segs: [],
         shown: '',
@@ -330,6 +347,13 @@ export class LevelScene extends Phaser.Scene {
       door,
       cage,
     };
+  }
+
+  /** Test-only: the comment and code texts of level 8 as drawn. */
+  level8Texts(): { comments: string[]; code: string[] } | null {
+    const l8 = this.built?.l8;
+    if (!l8) return null;
+    return { comments: l8.comments.map((c) => c.text), code: l8.lines.map((l) => l.shown) };
   }
 
   private drawLevel8(view: LevelView, built: Built, ticks: number): void {
@@ -373,6 +397,12 @@ export class LevelScene extends Phaser.Scene {
           .setAlpha(a * 0.5);
       }
     });
+    COMMENTS.forEach((c, i) => {
+      const o = l8.comments[i];
+      const text = this.bridge.i18n.t(c.key);
+      if (o && o.text !== text) o.setText(text);
+    });
+    l8.portrait.setVisible(v.portrait);
     l8.door.setVisible(!v.doorOpen);
     l8.cage.setVisible(!v.cageOpen);
   }

@@ -46,6 +46,7 @@ import { createLevel4 } from './game/levels/l04/logic';
 import { L05_HINTS } from './game/levels/l05/data';
 import { L06_HINTS } from './game/levels/l06/data';
 import { L07_HINTS } from './game/levels/l07/data';
+import { L08_HINTS } from './game/levels/l08/data';
 import { createLevel5 } from './game/levels/l05/logic';
 import { createLevel6 } from './game/levels/l06/logic';
 import { createLevel7 } from './game/levels/l07/logic';
@@ -95,6 +96,8 @@ export interface App {
   readonly ui: Ui;
   readonly stage: Stage;
   ready(): boolean;
+  /** Test-only: texts drawn in the canvas by level 8. */
+  level8Texts(): { comments: string[]; code: string[] } | null;
   ticks(): number;
   room(): Room;
   /** Runs `n` fixed ticks regardless of real time (manual mode of the test API). */
@@ -279,7 +282,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       });
     }
     if (gs.level() === 8) {
-      return createLevel8({ playerName: () => gs.save().name ?? i18n.t('ui.name.default') });
+      return createLevel8({
+        playerName: () => gs.save().name ?? i18n.t('ui.name.default'),
+        checkpoint: save.checkpoint,
+        levelState: save.levelState,
+      });
     }
     return createTestRoom();
   });
@@ -1045,6 +1052,10 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
     ui,
     stage,
     ready: () => readyScene === sceneFor(gs.screen()),
+    level8Texts() {
+      const scene = game.scene.getScene(LEVEL_SCENE_KEY) as LevelScene | null;
+      return scene && game.scene.isActive(LEVEL_SCENE_KEY) ? scene.level8Texts() : null;
+    },
     ticks: () => simTicks,
     room: () => room.current,
     glitch: () => glitchFrame,
@@ -1114,6 +1125,7 @@ function levelHints(level: number | null, checkpoint: string | null): HintStep |
   if (level === 2) return L02_HINTS[checkpoint === 'page' ? 'climb' : 'crack'];
   if (level === 5) return L05_HINTS[checkpoint === 'key' ? 'door' : 'key'];
   if (level === 4) return L04_HINTS[checkpoint === 'c1' ? 'rope' : 'beam'];
+  if (level === 8) return checkpoint === 'door' ? L08_HINTS.loop : null;
   if (level === 3)
     return L03_HINTS[checkpoint === 'title' ? 'title' : checkpoint === 'gate' ? 'exit' : 'sneak'];
   return null;
@@ -1136,9 +1148,13 @@ function hintStep(
     | 'open'
     | 'gate'
     | 'bridge'
-    | 'echo',
+    | 'echo'
+    | 'gravity'
+    | 'name'
+    | 'loop',
 ): HintStep {
   if (id === 'echo') return L07_HINTS.echo;
+  if (id === 'gravity' || id === 'name' || id === 'loop') return L08_HINTS[id];
   if (id === 'open' || id === 'gate' || id === 'bridge') return L06_HINTS[id];
   if (id === 'key' || id === 'stuck' || id === 'door') return L05_HINTS[id];
   if (id === 'beam' || id === 'rope') return L04_HINTS[id];

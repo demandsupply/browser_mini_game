@@ -534,6 +534,19 @@ export const LEVEL8 = {
   rewriteTicks: 18,
   /** Font size that gives 8 px cells with VT323. */
   fontSize: 20,
+  /** Lifetime of a bubble without a per-language duration (ticks). */
+  bubbleTicks: 180,
+  /** Column where the comments of Marco start. */
+  commentCol: 2,
+  /** Marco's portrait (16 x 16 drawn at 2x): position and scale. */
+  portrait: { x: 200, y: 192, scale: 2 },
+  /** Distances (rows) that start the dialogue of the loop and the bubble of the portrait. */
+  loopNearRows: 3,
+  portraitNearRows: 2,
+  /** Row of the portrait (comment `l08.c14`). */
+  portraitRow: 13,
+  /** Where Pip restarts from a checkpoint: line number and x of the left of the hitbox. */
+  restart: { door: { line: 6, x: 280 }, cage: { line: 8, x: 232 } },
   colors: {
     background: 0x0b0f14,
     floor: 0x1c2430,

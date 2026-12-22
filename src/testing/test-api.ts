@@ -105,6 +105,7 @@ export function attach(app: App): void {
       const where = app.room().where();
       return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, onGround: p.grounded, where };
     },
+    level8Texts: () => app.level8Texts(),
     entity(name: string) {
       if (gs.screen() !== 'level') return null;
       const own = app.room().entity(name);

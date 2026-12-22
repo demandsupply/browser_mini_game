@@ -57,6 +57,9 @@ export type LevelEvent =
         | 'gate'
         | 'bridge'
         | 'echo'
+        | 'gravity'
+        | 'name'
+        | 'loop'
         | null;
     };
 
@@ -122,6 +125,8 @@ export interface Level8View {
   readonly doorOpen: boolean;
   readonly cageOpen: boolean;
   readonly gravity: number;
+  /** Marco's portrait is drawn next to the comment `l08.c14`. */
+  readonly portrait: boolean;
 }
 
 /** What the scene draws for level 7 (GDD 8.7). */

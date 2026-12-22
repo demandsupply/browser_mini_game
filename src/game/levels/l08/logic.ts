@@ -16,15 +16,24 @@ import {
   EXIT_RECT,
   FLOOR_RECT,
   gapRect,
+  INTRO_KEYS,
   L08_MAP,
+  LAST_KEYS,
   lineRect,
+  LOOP_KEYS,
+  NAME_KEYS,
+  validateL8State,
   type CodeLine,
   type EditId,
+  type L08HintId,
 } from './data';
 
 export interface Level8Options {
   /** Name of the player as written in the code (the default name when none was chosen). */
   playerName(): string;
+  /** Saved checkpoint (`null`, `'door'` or `'cage'`) and its level state. */
+  checkpoint?: string | null;
+  levelState?: Readonly<Record<string, unknown>>;
 }
 
 export interface Level8 extends Room {
@@ -45,10 +54,16 @@ export function sameName(typed: string, name: string): boolean {
 export function createLevel8(opts: Level8Options): Level8 {
   const map = parseMap(L08_MAP);
   /** 0 = default value, 1 = changed. Back to the defaults whenever the level is entered. */
-  const idx: Record<EditId, 0 | 1> = { gravity: 0, name: 0, loop: 0 };
+  const checkpoint = opts.checkpoint ?? null;
+  const idx: Record<EditId, 0 | 1> = validateL8State(opts.levelState, checkpoint);
   /** Ticks since the last change of each value (for the rewrite animation), or `null`. */
   const since: Record<EditId, number | null> = { gravity: null, name: null, loop: null };
   const lines = CODE_LINES.map((l) => ({ line: l, rect: lineRect(l) }));
+  const lineByN = (n: number): { line: CodeLine; rect: Rect } => {
+    const l = lines[n - 1];
+    if (!l) throw new Error(`no line ${String(n)}`);
+    return l;
+  };
   const doorWall = gapRect(DOOR_BARRIER);
   const cageWall = gapRect(CAGE_BARRIER);
   const fixed: Rect[] = [FLOOR_RECT, ...barrierRects(DOOR_BARRIER), ...barrierRects(CAGE_BARRIER)];
@@ -65,11 +80,26 @@ export function createLevel8(opts: Level8Options): Level8 {
   const gravity = (): number => LEVEL8.gravityValues[idx.gravity];
   const params = (): PhysicsParams => ({ ...PHYSICS, gravity: gravity() });
 
-  let pip: PipState = {
-    ...createPip(0, 0),
-    x: LEVEL8.spawnX,
-    y: FLOOR_RECT.y - hh,
+  const restart =
+    checkpoint === 'door' ? LEVEL8.restart.door : checkpoint === 'cage' ? LEVEL8.restart.cage : null;
+  let pip: PipState = restart
+    ? { ...createPip(0, 0), x: restart.x, y: lineByN(restart.line).rect.y - hh }
+    : { ...createPip(0, 0), x: LEVEL8.spawnX, y: FLOOR_RECT.y - hh };
+  /** Bubbles and dialogues already shown (GDD 8.8 sequence); a restored checkpoint skips the earlier ones. */
+  const shown = {
+    intro: checkpoint !== null,
+    gap: checkpoint !== null,
+    gravity: checkpoint !== null,
+    nameDialogue: checkpoint !== null,
+    name: checkpoint !== null,
+    loopDialogue: checkpoint === 'cage',
+    loop: checkpoint === 'cage',
+    portrait: false,
+    last: false,
   };
+  let savedAs: 'door' | 'cage' | null = checkpoint === 'door' || checkpoint === 'cage' ? checkpoint : null;
+  let hintStep: L08HintId | null = null;
+  let aid = false;
   let pending: LevelEvent[] = [];
   let completed = false;
 
@@ -81,7 +111,79 @@ export function createLevel8(opts: Level8Options): Level8 {
     out.push({ t: 'sfx', key: 'sfx.toggle' });
     if (id === 'name' && v === 1) out.push({ t: 'sfx', key: 'sfx.door' });
     if (id === 'loop' && v === 1) out.push({ t: 'sfx', key: 'sfx.door' });
+    afterChange(id, out);
     return true;
+  }
+
+  /** The step of hints that matches what is still to do. */
+  function wantedHint(): L08HintId | null {
+    if (idx.gravity === 0) return 'gravity';
+    if (idx.name === 0) return 'name';
+    if (idx.loop === 0) return 'loop';
+    return null;
+  }
+
+  /** Bubbles, hint step and checkpoints that follow a change of value. */
+  function afterChange(id: EditId, out: LevelEvent[]): void {
+    if (id === 'gravity' && idx.gravity === 1 && !shown.gravity) {
+      shown.gravity = true;
+      out.push({ t: 'say', key: 'l08.gravity.01' });
+    }
+    if (id === 'name' && idx.name === 1 && !shown.name) {
+      shown.name = true;
+      out.push({ t: 'say', key: 'l08.name.03' });
+    }
+    if (id === 'loop' && idx.loop === 1 && !shown.loop) {
+      shown.loop = true;
+      out.push({ t: 'say', key: 'l08.loop.03' });
+    }
+    const want = wantedHint();
+    if (want !== hintStep) {
+      hintStep = want;
+      out.push({ t: 'hint-step', id: want });
+    }
+    const target = idx.gravity === 1 && idx.name === 1 ? (idx.loop === 1 ? 'cage' : 'door') : null;
+    if (target && savedAs !== 'cage' && savedAs !== target) {
+      savedAs = target;
+      out.push({
+        t: 'save',
+        checkpoint: target,
+        levelState: {
+          gravity: LEVEL8.gravityValues[idx.gravity],
+          nameSet: idx.name === 1,
+          loop: idx.loop === 0,
+        },
+      });
+    }
+  }
+
+  if (checkpoint !== null) hintStep = wantedHint();
+
+  const rowOf = (): number => Math.floor((pip.y + hh / 2) / LEVEL8.cellH);
+
+  /** Proximity bubbles and dialogues (GDD 8.8 sequence). */
+  function story(out: LevelEvent[]): void {
+    const n = lineUnder()?.line.n ?? 0;
+    if (!shown.gap && n === 4 && idx.gravity === 0) {
+      shown.gap = true;
+      out.push({ t: 'say', key: 'l08.gap.01' });
+    }
+    if (!shown.nameDialogue && (n === 5 || n === 6) && idx.name === 0) {
+      shown.nameDialogue = true;
+      out.push({ t: 'dialogue', keys: NAME_KEYS });
+    }
+    if (!shown.loopDialogue && Math.abs(rowOf() - 30) <= LEVEL8.loopNearRows) {
+      shown.loopDialogue = true;
+      out.push({ t: 'dialogue', keys: LOOP_KEYS });
+    }
+    if (!shown.portrait && Math.abs(rowOf() - LEVEL8.portraitRow) <= LEVEL8.portraitNearRows) {
+      shown.portrait = true;
+      out.push({ t: 'say', key: 'l08.portrait.01' });
+    }
+    if (!shown.last && n === 11) {
+      shown.last = true;
+      out.push({ t: 'dialogue', keys: LAST_KEYS });
+    }
   }
 
   function lineUnder(): { line: CodeLine; rect: Rect } | null {
@@ -125,6 +227,7 @@ export function createLevel8(opts: Level8Options): Level8 {
       doorOpen: doorOpen(),
       cageOpen: cageOpen(),
       gravity: gravity(),
+      portrait: true,
     };
     const cy = Math.max(0, Math.min(world.height - 288, Math.round(pip.y + hh / 2 - 144)));
     return {
@@ -179,6 +282,12 @@ export function createLevel8(opts: Level8Options): Level8 {
         const t = since[k];
         if (t !== null) since[k] = t + 1 >= LEVEL8.rewriteTicks ? null : t + 1;
       }
+      if (!shown.intro) {
+        shown.intro = true;
+        out.push({ t: 'dialogue', keys: INTRO_KEYS });
+        hintStep = 'gravity';
+        out.push({ t: 'hint-step', id: 'gravity' });
+      }
       const res = stepPip(pip, input, world, params());
       pip = res.state;
       if (res.events.jumped) out.push({ t: 'sfx', key: 'sfx.jump' });
@@ -186,7 +295,11 @@ export function createLevel8(opts: Level8Options): Level8 {
         const under = lineUnder();
         const e = under?.line.edit;
         if (e) setValue(e.id, idx[e.id] === 0 ? 1 : 0, out);
+      } else if (aid && pip.grounded && input.pressed(Action.Interact)) {
+        const e = lineUnder()?.line.edit;
+        if (e) setValue(e.id, idx[e.id] === 0 ? 1 : 0, out);
       }
+      story(out);
       const atExit =
         pip.grounded &&
         pip.x < EXIT_RECT.x + EXIT_RECT.w &&
@@ -203,7 +316,9 @@ export function createLevel8(opts: Level8Options): Level8 {
     dialogueDone: () => [],
     dialogueLine: () => [],
     nameChosen: () => [],
-    setAid: () => undefined,
+    setAid(on) {
+      aid = on;
+    },
     page: () => null,
     linkClicked: () => [],
     where: () => 'canvas',
