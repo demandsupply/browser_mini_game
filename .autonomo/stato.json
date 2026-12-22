@@ -1,7 +1,7 @@
 {
   "versione": 1,
-  "fase": "F23",
-  "passo": "chiusura",
+  "fase": "F24",
+  "passo": "inizio",
   "passo_rientro": null,
   "ciclo_review": 0,
   "tentativi_fix": 0,
@@ -10,7 +10,7 @@
   "giri_fase": 7,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "verifica-finale: verify:full verde",
+  "ultimo_esito": "chiusura: F23 squash-merged, tag fase-F23, pushed",
   "fasi_completate": [
     "F01",
     "F02",
@@ -36,7 +36,8 @@
     "F19",
     "F20",
     "F21",
-    "F22"
+    "F22",
+    "F23"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -45,5 +46,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-22T03:02:15.304Z"
+  "aggiornato": "2026-12-22T03:02:45.738Z"
 }
