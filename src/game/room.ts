@@ -61,6 +61,8 @@ export type LevelEvent =
         | 'name'
         | 'loop'
         | 'dodge'
+        | 'wall'
+        | 'lever'
         | null;
     };
 
@@ -138,6 +140,12 @@ export interface Level9View {
   readonly tubePrompt: boolean;
   /** Ticks left of the `hurt` pose of Pip. */
   readonly pipHurt: number;
+  /** Room 3: tiles of the bridge that are out (0 to 8). */
+  readonly bridgeTiles?: number;
+  /** Room 3: the lever was pulled. */
+  readonly leverUsed?: boolean;
+  /** Room 3: darkness of the screen while the eyes are closed (0 to the configured alpha). */
+  readonly darkness?: number;
 }
 
 /** What the scene draws for level 8 (GDD 8.8). */

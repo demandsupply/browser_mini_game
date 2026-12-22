@@ -20,6 +20,11 @@ export interface Level4Options {
   bubbleTicks(key: TextKey): number;
   /** Fallback (GDD 8.4): the handle is there from the start. */
   handleAlways: boolean;
+  /**
+   * Level 9 room 2 (GDD 8.9): the same layout without intro, note and ending; the king stands still above the
+   * door and reaching the door emits `complete` at once.
+   */
+  embedded?: boolean;
 }
 
 export interface Level4 extends Room {
@@ -43,6 +48,7 @@ export function createLevel4(opts: Level4Options): Level4 {
   const hw = PHYSICS.hitboxW;
   const saved = validateL4State(opts.levelState);
   const resumed = opts.checkpoint === 'c1';
+  const embedded = opts.embedded === true;
 
   let metrics: WindowMetrics = DEFAULT_WINDOW;
   let handle = false;
@@ -53,7 +59,7 @@ export function createLevel4(opts: Level4Options): Level4 {
   let layout: L4Layout = layoutL4(W, 0, false);
   const world: CollisionWorld = createL4World(() => layout);
 
-  let phase: L4Phase = resumed ? 'play' : 'intro';
+  let phase: L4Phase = resumed || embedded ? 'play' : 'intro';
   let ticks = 0;
   let started = false;
   let cpActive = resumed;
@@ -113,7 +119,10 @@ export function createLevel4(opts: Level4Options): Level4 {
     virtualW = clamp(from.w, L.handle.minW, L.handle.maxW);
     if (withSave) out.push({ t: 'save', checkpoint: checkpointNow(), levelState: { handle: true } });
     if (withSay) {
-      out.push({ t: 'say', key: step === 'rope' ? 'l04.hint.rope.s3' : 'l04.hint.beam.s3' });
+      out.push({
+        t: 'say',
+        key: embedded ? 'l09.hint.wall.s3' : step === 'rope' ? 'l04.hint.rope.s3' : 'l04.hint.beam.s3',
+      });
     }
   }
 
@@ -132,6 +141,12 @@ export function createLevel4(opts: Level4Options): Level4 {
   }
 
   function startEnd(out: LevelEvent[]): void {
+    if (embedded) {
+      completed = true;
+      phase = 'done';
+      out.push({ t: 'hint-step', id: null }, { t: 'complete' });
+      return;
+    }
     phase = 'end';
     king = { alpha: 1, talking: false };
     out.push({ t: 'hint-step', id: null }, { t: 'dialogue', keys: END_KEYS });
@@ -158,7 +173,7 @@ export function createLevel4(opts: Level4Options): Level4 {
     }
     const cy = pip.y + PHYSICS.hitboxH / 2;
     const inNote = Math.abs(cx - layout.note) <= NOTE_HALF && cy >= L04_Y.floor - 16 && cy <= L04_Y.floor;
-    if (inNote) {
+    if (inNote && !embedded) {
       if (!noteShown) {
         noteShown = true;
         out.push({ t: 'note', id: 'n2' });
@@ -232,7 +247,11 @@ export function createLevel4(opts: Level4Options): Level4 {
           cp: { x: layout.cp, active: cpActive },
           note: { x: layout.note },
           door: { x: layout.door },
-          king: king ? { x: layout.king, alpha: king.alpha, talking: king.talking } : null,
+          king: embedded
+            ? { x: layout.king, alpha: 1, talking: false }
+            : king
+              ? { x: layout.king, alpha: king.alpha, talking: king.talking }
+              : null,
           handle: { active: handle, v: virtualW },
           largeN: largeN(metrics.availW),
         },

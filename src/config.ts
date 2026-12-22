@@ -602,4 +602,19 @@ export const LEVEL9 = {
   /** Fallbacks (GDD 8.9): the S3 aid active from the start; the title mirror always visible. */
   aidFromStart: false as boolean,
   mirrorAlways: false as boolean,
+  /** Room 3 (the lever): the unwatched time that makes the king leave, the bridge, and the fallback key C. */
+  room3: {
+    /** Cumulative unwatched ticks (2 s) after which the king moves. */
+    unwatchedTicks: 120,
+    /** The bridge extends in 1 s. */
+    bridgeTicks: 60,
+    bridgeTiles: 8,
+    deathTicks: 30,
+    /** Distance (px) from the centre of the lever at which E works. */
+    reachPx: 12,
+    /** Fallback (GDD 8.9): the key C (eyes closed) works from the start instead of with the S3 aid. */
+    eyesFromStart: false as boolean,
+    fadeTicks: 18,
+    darkAlpha: 0.8,
+  },
 } as const;

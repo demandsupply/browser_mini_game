@@ -1,19 +1,38 @@
 /**
- * Level 9, "Re Bullone" (GDD 8.9): a sequence of six rooms with a checkpoint each. Room 1 (the arena) is complete here:
- * trial 1 (the bolts) and trial 2 (the tab title and the keypad of level 3, with the string of level 9).
- * Rooms 2-6 are placeholders: TODO(F23) rooms 2-3, TODO(F24) rooms 4-5, TODO(F24B) room 6. Pure logic.
+ * Level 9, "Re Bullone" (GDD 8.9): a sequence of six rooms with a checkpoint each. Room 1 (the arena): trial 1 (the
+ * bolts) and trial 2 (the tab title and the keypad of level 3). Room 2 (the Royal Wall): the logic of level 4 embedded.
+ * Room 3 (the lever): "do not look" with the watched/unwatched rule of level 6.
+ * Rooms 4-6 are placeholders: TODO(F24) rooms 4-5, TODO(F24B) room 6. Pure logic.
  */
-import { LEVEL3, LEVEL9, PHYSICS, TILE } from '../../../config';
+import { LEVEL3, LEVEL4, LEVEL9, PHYSICS, TILE } from '../../../config';
 import { Action, makeInput, type InputState } from '../../../core/input';
+import { createUnwatched, type Unwatched } from '../../../core/tabs/unwatched';
+import { createWatch, type Watch } from '../../../core/tabs/watch';
+import type { ClockService, LifecycleService, TabBus, VisibilityService } from '../../../services/types';
 import { parseMap } from '../../../core/map/parseMap';
 import { createWorld, type CollisionWorld } from '../../../core/physics/collide';
 import type { Rng } from '../../../core/rng';
 import { SPEAKER, type TextKey } from '../../../i18n/keys';
-import { createPip, stepPip, type PipState } from '../../entities/pip';
+import { createPip, hasFallenOut, stepPip, type PipState } from '../../entities/pip';
 import { createWaveRunner, type WaveEvent } from '../../entities/king';
-import type { LevelEvent, LevelView, Room, TitleView } from '../../room';
+import type { LevelEvent, LevelView, Room, TitleView, WindowMetrics } from '../../room';
+import { createLevel4, type Level4 } from '../l04/logic';
 import { generateCode } from '../l03/title-scroll';
-import { DOOR, GATE, KEYPAD, KING_POS, L09_MAP, PLACEHOLDER_MAP, TUBE_COL, TUBE_ROW } from './data';
+import {
+  BRIDGE3,
+  DOOR,
+  DOOR3,
+  GATE,
+  KEYPAD,
+  KING3,
+  KING_POS,
+  L09_MAP,
+  LEVER,
+  PLACEHOLDER_MAP,
+  ROOM3_MAP,
+  TUBE_COL,
+  TUBE_ROW,
+} from './data';
 
 export type L9Phase =
   | 'banner'
@@ -37,6 +56,15 @@ export interface Level9Options {
   rng: Rng;
   /** Lifetime in ticks of a bubble (GDD 6.2); computed by the application so the logic stays pure. */
   bubbleTicks(key: TextKey): number;
+  /** Services of room 3 (watched / unwatched tab); without them the tab always counts as watched. */
+  deps?: {
+    bus: TabBus;
+    clock: ClockService;
+    visibility: VisibilityService;
+    lifecycle: LifecycleService;
+  };
+  /** `manual=1`: real time does not count, only the ticks while unwatched. */
+  manual?: boolean;
 }
 
 export interface L9State {
@@ -80,6 +108,8 @@ const INTRO: readonly TextKey[] = [
   'l09.intro.05',
 ];
 const END: readonly TextKey[] = ['l09.t1.end.01', 'l09.t1.end.02', 'l09.t1.end.03', 'l09.t2.01', 'l09.t2.02'];
+const ROOM2_TEXT: readonly TextKey[] = ['l09.t3.01', 'l09.t3.02'];
+const ROOM3_TEXT: readonly TextKey[] = ['l09.t4.01', 'l09.t4.02'];
 const WAVE_KEYS: readonly TextKey[] = ['l09.t1.wave1', 'l09.t1.wave2', 'l09.t1.wave3'];
 const NO_INPUT = makeInput(0, 0);
 
@@ -98,8 +128,17 @@ export function createLevel9(opts: Level9Options): Level9 {
     isSolid: (ch) => ch === '#' || ch === '=' || (ch === 'G' && gateSolid),
   });
   const worldPlaceholder = createWorld(mapPlaceholder);
+  const map3 = parseMap(ROOM3_MAP);
+  const R3 = L.room3;
+  /** Tiles of the bridge of room 3 that are out (0 to 8). */
+  const bridgeTiles = (): number =>
+    Math.min(R3.bridgeTiles, Math.floor((bridgeT * R3.bridgeTiles) / R3.bridgeTicks));
+  const world3 = createWorld(map3, {
+    isSolid: (ch, col) => ch === '#' || (ch === 'b' && col - BRIDGE3.col0 < bridgeTiles()),
+  });
   const spawn1 = map1.find('P')[0] ?? { col: 6, row: 14 };
   const spawnPlaceholder = mapPlaceholder.find('P')[0] ?? { col: 3, row: 14 };
+  const spawn3 = map3.find('P')[0] ?? { col: 2, row: 14 };
   const saved = validateL9State(opts.levelState);
   const runner = createWaveRunner();
   const floorY = (TUBE_ROW + 1) * TILE - PHYSICS.hitboxH;
@@ -112,6 +151,21 @@ export function createLevel9(opts: Level9Options): Level9 {
   let phaseT = 0;
   let pip: PipState =
     roomN === 1 ? createPip(spawn1.col, spawn1.row) : createPip(spawnPlaceholder.col, spawnPlaceholder.row);
+  // Room 2: the embedded level 4.
+  let sub: Level4 | null = null;
+  let metrics: WindowMetrics | null = null;
+  // Room 3: the lever.
+  let watch: Watch | null = null;
+  let unw: Unwatched | null = null;
+  let kingMoved = false;
+  let unwatched = 0;
+  let leverUsed = false;
+  let bridgeT = 0;
+  let dead3 = 0;
+  let dark = 0;
+  let eyes = false;
+  let prevWatched = true;
+  let returnSaid = false;
   let aid = L.aidFromStart;
   let code = saved.trial2Code;
   let needSave = false;
@@ -141,7 +195,7 @@ export function createLevel9(opts: Level9Options): Level9 {
     room,
     trial2Code: code,
     r4armed: false,
-    kingMoved: false,
+    kingMoved: room === 3 && kingMoved,
   });
 
   function enterTrial2(out: LevelEvent[]): void {
@@ -163,7 +217,70 @@ export function createLevel9(opts: Level9Options): Level9 {
     out.push({ t: 'hint-step', id: null });
   }
 
+  /** Enters room 2: the layout of level 4 with the king standing still above the door. */
+  function enterRoom2(out: LevelEvent[]): void {
+    sub = createLevel4({
+      checkpoint: null,
+      levelState: {},
+      bubbleTicks: (key) => opts.bubbleTicks(key),
+      handleAlways: LEVEL4.handleAlways,
+      embedded: true,
+    });
+    if (aid) sub.setAid(true);
+    if (metrics) out.push(...subEvents(sub.setWindow(metrics), out));
+    out.push({ t: 'dialogue', keys: ROOM2_TEXT }, { t: 'hint-step', id: 'wall' });
+  }
+
+  /** Keeps what level 4 says to the player; its saves, hint steps and ending are the business of level 9. */
+  function subEvents(events: LevelEvent[], out: LevelEvent[]): LevelEvent[] {
+    const keep: LevelEvent[] = [];
+    for (const e of events) {
+      if (e.t === 'save' || e.t === 'hint-step') continue;
+      if (e.t === 'complete') {
+        toRoom(3, out);
+        continue;
+      }
+      keep.push(e);
+    }
+    return keep;
+  }
+
+  function addUnwatched(add: number, out: LevelEvent[]): void {
+    if (add <= 0 || roomN !== 3 || kingMoved) return;
+    unwatched += add;
+    if (unwatched >= R3.unwatchedTicks) {
+      kingMoved = true;
+      out.push({ t: 'save', checkpoint: 'r3', levelState: stateNow(3) });
+    }
+  }
+
+  /** Enters room 3: the watched / unwatched rule of level 6 and the king on the lever. */
+  function enterRoom3(fresh: boolean, out: LevelEvent[]): void {
+    pip = createPip(spawn3.col, spawn3.row);
+    if (fresh) kingMoved = false;
+    else kingMoved = saved.room === 3 && saved.kingMoved;
+    if (opts.deps) {
+      watch = createWatch(opts.deps);
+      unw = createUnwatched({ clock: opts.deps.clock, manual: opts.manual ?? false }, watch.isWatched());
+      watch.onChange((w) => {
+        if (roomN !== 3 || !unw) return;
+        addUnwatched(unw.setWatched(w), pendingOut);
+      });
+    }
+    prevWatched = true;
+    if (!kingMoved) out.push({ t: 'dialogue', keys: ROOM3_TEXT });
+    out.push({ t: 'hint-step', id: 'lever' });
+  }
+
+  function leaveRoom(): void {
+    watch?.dispose();
+    watch = null;
+    unw = null;
+    sub = null;
+  }
+
   function toRoom(n: number, out: LevelEvent[]): void {
+    leaveRoom();
     roomN = n;
     phase = 'room';
     phaseT = 0;
@@ -173,6 +290,8 @@ export function createLevel9(opts: Level9Options): Level9 {
       { t: 'sfx', key: 'sfx.door' },
       { t: 'save', checkpoint: `r${String(n)}`, levelState: stateNow(n) },
     );
+    if (n === 2) enterRoom2(out);
+    else if (n === 3) enterRoom3(true, out);
   }
 
   /** Reacts to the events of the wave runner. */
@@ -285,11 +404,55 @@ export function createLevel9(opts: Level9Options): Level9 {
       }
       enterTrial2(pendingOut);
     }
-  } else gateSolid = false;
+  } else {
+    gateSolid = false;
+    if (roomN === 2) enterRoom2(pendingOut);
+    else if (roomN === 3) enterRoom3(false, pendingOut);
+  }
+
+  function room3Tick(input: InputState, out: LevelEvent[]): void {
+    const eyesOn = aid || R3.eyesFromStart;
+    eyes = eyesOn && input.down(Action.Eyes);
+    dark = eyes ? Math.min(R3.fadeTicks, dark + 1) : Math.max(0, dark - 1);
+    addUnwatched(Math.max(unw?.tick() ?? 0, eyes ? 1 : 0), out);
+    const watchedNow = !eyes && (watch?.isWatched() ?? true);
+    if (watchedNow && !prevWatched && kingMoved && !returnSaid) {
+      returnSaid = true;
+      out.push(kingBubble('l09.t4.03'));
+    }
+    prevWatched = watchedNow;
+    if (leverUsed) bridgeT = Math.min(R3.bridgeTicks, bridgeT + 1);
+    if (dead3 > 0) {
+      dead3--;
+      if (dead3 === 0) pip = createPip(spawn3.col, spawn3.row);
+      return;
+    }
+    const step = stepPip(pip, eyes ? NO_INPUT : input, world3);
+    pip = step.state;
+    if (step.events.jumped) out.push({ t: 'sfx', key: 'sfx.jump' });
+    if (hasFallenOut(pip, world3)) {
+      dead3 = R3.deathTicks;
+      out.push({ t: 'sfx', key: 'sfx.hurt' }, { t: 'death' });
+      return;
+    }
+    if (eyes || !input.pressed(Action.Interact)) return;
+    const nearLever = Math.abs(centreX(pip) - (LEVER.col * TILE + TILE / 2)) <= R3.reachPx && pip.grounded;
+    if (nearLever && !leverUsed) {
+      if (!kingMoved) out.push({ t: 'say', key: 'l09.t4.block' });
+      else {
+        leverUsed = true;
+        out.push({ t: 'sfx', key: 'sfx.toggle' }, { t: 'hint-step', id: null });
+      }
+    } else if (inCell(pip, DOOR3) && leverUsed) toRoom(4, out);
+  }
 
   const where = (): 'canvas' | 'title' => (phase === 'title' || phase === 'opening' ? 'title' : 'canvas');
 
   function kingView(): NonNullable<LevelView['level9']>['king'] {
+    if (roomN === 3) {
+      const at = kingMoved ? KING3.away : KING3.onLever;
+      return { x: at.x, y: at.feetY, anim: talking || talkLeft > 0 ? 'talk' : 'idle', animT: ticks };
+    }
     if (roomN !== 1) return null;
     const rp = runner.phase();
     let anim: 'idle' | 'talk' | 'throw' | 'angry' | 'tired' = 'idle';
@@ -308,9 +471,9 @@ export function createLevel9(opts: Level9Options): Level9 {
 
   return {
     get world(): CollisionWorld {
-      return roomN === 1 ? world1 : worldPlaceholder;
+      return roomN === 1 ? world1 : roomN === 2 && sub ? sub.world : roomN === 3 ? world3 : worldPlaceholder;
     },
-    pip: () => pip,
+    pip: () => (roomN === 2 && sub ? sub.pip() : pip),
     tick(input) {
       const out: LevelEvent[] = [...pendingOut.splice(0)];
       ticks++;
@@ -322,6 +485,14 @@ export function createLevel9(opts: Level9Options): Level9 {
           checkpoint: opts.checkpoint === 'r1t2' ? 'r1t2' : 'r1',
           levelState: stateNow(1),
         });
+      }
+      if (roomN === 2 && sub) {
+        out.push(...subEvents(sub.tick(input), out));
+        return out;
+      }
+      if (roomN === 3) {
+        room3Tick(input, out);
+        return out;
       }
       if (roomN !== 1) {
         pip = stepPip(pip, input, worldPlaceholder).state;
@@ -364,8 +535,23 @@ export function createLevel9(opts: Level9Options): Level9 {
     },
     view(): LevelView {
       const inRoom1 = roomN === 1;
+      const v4 = roomN === 2 && sub ? sub.view() : null;
+      if (v4) {
+        return {
+          ...v4,
+          level9: {
+            room: 2,
+            king: null,
+            bolts: [],
+            shocks: [],
+            gateLift: 0,
+            tubePrompt: false,
+            pipHurt: 0,
+          },
+        };
+      }
       return {
-        map: inRoom1 ? map1 : mapPlaceholder,
+        map: inRoom1 ? map1 : roomN === 3 ? map3 : mapPlaceholder,
         usedBlocks: new Set(),
         coinCells: [],
         blobbi: [],
@@ -375,8 +561,8 @@ export function createLevel9(opts: Level9Options): Level9 {
         coins: 0,
         pose: 'normal',
         clearTicks: null,
-        dead: false,
-        pipInCanvas: where() === 'canvas',
+        dead: dead3 > 0,
+        pipInCanvas: where() === 'canvas' && dead3 === 0,
         hudJitter: 0,
         hudVisible: false,
         level3: null,
@@ -392,6 +578,13 @@ export function createLevel9(opts: Level9Options): Level9 {
           gateLift,
           tubePrompt: phase === 'trial2' && onTube(pip),
           pipHurt,
+          ...(roomN === 3
+            ? {
+                bridgeTiles: bridgeTiles(),
+                leverUsed,
+                darkness: (dark / R3.fadeTicks) * R3.darkAlpha,
+              }
+            : {}),
         },
       };
     },
@@ -407,13 +600,14 @@ export function createLevel9(opts: Level9Options): Level9 {
       return out;
     },
     dialogueLine(key) {
-      if (phase === 'intro' || phase === 'end') talking = SPEAKER[key] === 'bullone';
+      if (phase === 'intro' || phase === 'end' || roomN === 3) talking = SPEAKER[key] === 'bullone';
       return [];
     },
     nameChosen: () => [],
     setAid(on) {
       aid = on || L.aidFromStart;
       runner.setAid(aid);
+      sub?.setAid(aid);
     },
     page: () => null,
     linkClicked: () => [],
@@ -429,8 +623,27 @@ export function createLevel9(opts: Level9Options): Level9 {
         scrollKey: 'titolo.l09.scroll',
       };
     },
-    setWindow: () => [],
-    setVirtualWidth: () => [],
+    setWindow(m) {
+      metrics = m;
+      if (roomN !== 2 || !sub) return [];
+      const out: LevelEvent[] = [];
+      out.push(...subEvents(sub.setWindow(m), out));
+      return out;
+    },
+    setVirtualWidth(v) {
+      if (roomN !== 2 || !sub) return [];
+      const out: LevelEvent[] = [];
+      out.push(...subEvents(sub.setVirtualWidth(v), out));
+      return out;
+    },
+    poll() {
+      if (roomN === 3 && unw) addUnwatched(unw.tick(), pendingOut);
+      return pendingOut.splice(0);
+    },
+    dispose() {
+      leaveRoom();
+      pendingOut.length = 0;
+    },
     alertButton: () => [],
     keypadSubmit(digits) {
       if (phase !== 'title') return [];
@@ -446,6 +659,31 @@ export function createLevel9(opts: Level9Options): Level9 {
       ];
     },
     entity(name) {
+      if (name === 'room') return { n: roomN, phase };
+      if (roomN === 2 && sub) return sub.entity(name);
+      if (roomN === 3) {
+        switch (name) {
+          case 'king': {
+            const k = kingView();
+            return { visible: true, moved: kingMoved, anim: k?.anim ?? 'idle', x: k?.x ?? 0, y: k?.y ?? 0 };
+          }
+          case 'lever':
+            return { col: LEVER.col, row: LEVER.row, used: leverUsed };
+          case 'bridge':
+            return { tiles: bridgeTiles(), full: bridgeTiles() >= R3.bridgeTiles, ticks: bridgeT };
+          case 'unwatched':
+            return {
+              ticks: unwatched,
+              moved: kingMoved,
+              watched: watch?.isWatched() ?? true,
+              eyes,
+            };
+          case 'door':
+            return { col: DOOR3.col, row: DOOR3.row };
+          default:
+            return null;
+        }
+      }
       switch (name) {
         case 'bolts':
           return { count: runner.bolts().length, list: runner.bolts() };

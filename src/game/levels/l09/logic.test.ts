@@ -93,8 +93,8 @@ describe('level 9 room 1', () => {
     expect(fresh.tick(idle)).toContainEqual(expect.objectContaining({ t: 'save', checkpoint: 'r1t2' }));
   });
 
-  it('runs the placeholder rooms 2 to 6', () => {
-    for (let n = 2; n <= 6; n++) {
+  it('runs the placeholder rooms 4 to 6', () => {
+    for (let n = 4; n <= 6; n++) {
       const room = make(`r${String(n)}`, { room: n });
       expect(room.room()).toBe(n);
       expect(() => run(room, 120)).not.toThrow();

@@ -44,9 +44,34 @@ export const KING_CELL = { col: 27, row: 9 } as const;
 /** Top-left corner of the king sprite (24 x 32) so that the feet stand on the throne. */
 export const KING_POS = { x: 428, y: 128, feetY: 160 } as const;
 
-export type L09HintId = 'dodge' | 'title';
+export type L09HintId = 'dodge' | 'title' | 'wall' | 'lever';
 
 export const L09_HINTS: Readonly<Record<L09HintId, HintStep>> = {
   dodge: { id: 'dodge', keys: ['l09.hint.dodge.s1', 'l09.hint.dodge.s2', 'l09.hint.dodge.s3'] },
   title: { id: 'title', keys: ['l09.hint.title.s1', 'l09.hint.title.s2', 'l09.hint.title.s3'] },
+  wall: { id: 'wall', keys: ['l09.hint.wall.s1', 'l09.hint.wall.s2', 'l09.hint.wall.s3'] },
+  lever: {
+    id: 'lever',
+    keys: ['l09.hint.lever.s1', 'l09.hint.lever.s2', 'l09.hint.lever.s3'],
+    seconds: [45, 100, 180],
+  },
 };
+
+/** Room 3, "the lever" (GDD 8.9): the map copied from the GDD. */
+export const ROOM3_MAP: readonly string[] = [
+  ...Array.from({ length: 14 }, () => '#..............................#'),
+  '#.P.......V..................D.#',
+  '##############bbbbbbbb##########',
+  '##############........##########',
+  '##############........##########',
+];
+
+export const LEVER = { col: 10, row: 14 } as const;
+export const DOOR3 = { col: 29, row: 14 } as const;
+/** First column of the bridge `b` over the chasm (columns 14-21, row 15). */
+export const BRIDGE3 = { col0: 14, row: 15 } as const;
+/** Bolt King on the lever, then at (28,14): sprite left corner (24 wide, centred on the cell) and feet y. */
+export const KING3 = {
+  onLever: { x: LEVER.col * 16 + 8 - 12, feetY: 240 },
+  away: { x: 28 * 16 + 8 - 12, feetY: 240 },
+} as const;

@@ -1,13 +1,17 @@
 /** Drawing of level 9, room 1 (GDD 8.9): Bolt King, bolts, shock waves and the tube prompt. Called by `LevelScene`. */
 import type Phaser from 'phaser';
-import { LEVEL9, TILE } from '../../../config';
+import { LEVEL9, LOGICAL_HEIGHT, LOGICAL_WIDTH, TILE } from '../../../config';
 import type { Level9View } from '../../room';
-import { TUBE_COL } from './data';
+import { BRIDGE3, LEVER, TUBE_COL } from './data';
 
 export interface Level9Objects {
   king: Phaser.GameObjects.Image;
   bolts: Phaser.GameObjects.Image[];
   fx: Phaser.GameObjects.Graphics;
+  /** Room 3: the tiles of the bridge, filled by the scene while it builds the map. */
+  bridge: { img: Phaser.GameObjects.Image; col: number }[];
+  /** Room 3: the dark screen of the key C. */
+  dark: Phaser.GameObjects.Rectangle;
 }
 
 const TUBE_X = TUBE_COL * TILE + TILE / 2;
@@ -22,6 +26,15 @@ export function buildLevel9(
     king: add(scene.add.image(0, 0, 'bullone_idle_0').setOrigin(0, 1).setDepth(1).setVisible(false)),
     bolts: [],
     fx: add(scene.add.graphics().setDepth(6)),
+    bridge: [],
+    dark: add(
+      scene.add
+        .rectangle(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT, 0x000000, 1)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(100)
+        .setVisible(false),
+    ),
   };
 }
 
@@ -62,6 +75,10 @@ export function drawLevel9(
   });
   const g = o.fx;
   g.clear();
+  for (const b of o.bridge) b.img.setVisible(b.col - BRIDGE3.col0 < (v.bridgeTiles ?? 0));
+  const dark = v.darkness ?? 0;
+  o.dark.setVisible(dark > 0).setAlpha(dark);
+  if (v.room === 3) drawLever(g, v.leverUsed === true);
   const S = LEVEL9.shock;
   g.fillStyle(WAVE_COLOR, 1);
   for (const s of v.shocks) g.fillRect(s.x, S.floorY - S.size, S.size, S.size);
@@ -71,4 +88,17 @@ export function drawLevel9(
     g.fillTriangle(TUBE_X, 188 + bob, TUBE_X - 7, 198 + bob, TUBE_X + 7, 198 + bob);
     g.fillRect(TUBE_X - 3, 198 + bob, 6, 6);
   }
+}
+
+/** The lever of room 3 (cell `V`): a base and a handle that leans to the right once pulled. */
+function drawLever(g: Phaser.GameObjects.Graphics, used: boolean): void {
+  const x = LEVER.col * TILE + TILE / 2;
+  const y = (LEVER.row + 1) * TILE;
+  g.fillStyle(0x5f6b78, 1).fillRect(x - 6, y - 4, 12, 4);
+  g.lineStyle(2, 0xffd23f, 1);
+  g.beginPath();
+  g.moveTo(x, y - 4);
+  g.lineTo(x + (used ? 6 : -6), y - 13);
+  g.strokePath();
+  g.fillStyle(0xff2bd6, 1).fillCircle(x + (used ? 6 : -6), y - 13, 2);
 }

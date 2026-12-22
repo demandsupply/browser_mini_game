@@ -243,6 +243,7 @@ export class LevelScene extends Phaser.Scene {
         if (b.l7 && this.buildLevel7Cell(b.l7, ch, col, row, add)) continue;
         if (ch === '#') tile(map.at(col, row - 1) === '#' ? 'tile_ground_fill' : 'tile_ground_top');
         else if (ch === '=') tile('tile_brick');
+        else if (b.l9 && ch === 'b') b.l9.bridge.push({ img: tile('tile_ground_top'), col });
         else if (tubes && ch === 'U') tile(row === TUBE_ROW ? 'obj_pipe_mouth' : 'obj_pipe').setDepth(1);
         else if (level3 && ch === 'A') {
           add(this.add.rectangle(x, y, TILE, TILE, 0x000000, LEVEL3_NOOK_ALPHA).setOrigin(0, 0).setDepth(1));

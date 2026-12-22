@@ -296,6 +296,13 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         levelState: save.levelState,
         rng: createRng(save.seed).fork('l09'),
         bubbleTicks,
+        manual: test?.manual ?? false,
+        deps: {
+          bus: services.bus,
+          clock: services.clock,
+          visibility: services.visibility,
+          lifecycle: services.lifecycle,
+        },
       });
     }
     return createTestRoom();
@@ -335,8 +342,14 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   const consoleMessages = createConsoleMessages({ console: services.console, i18n });
   /** Level 6 keeps running in a hidden tab: its unwatched time is measured with the clock (GDD 8.6). */
   const inLevel6 = (): boolean => levelOpen() && gs.level() === 6;
+  /** Level 9 room 3 (GDD 8.9): a hidden tab is the mechanic, not a pause. */
+  const inLeverRoom = (): boolean =>
+    levelOpen() && gs.level() === 9 && room.current.view()?.level9?.room === 3;
   const halted = (): boolean =>
-    ui.isOpen() || stage.isTooSmall() || (documentHidden && !inLevel6()) || leader.isPaused();
+    ui.isOpen() ||
+    stage.isTooSmall() ||
+    (documentHidden && !inLevel6() && !inLeverRoom()) ||
+    leader.isPaused();
   /** Logical pause: panels, small window, hidden tab, dialogues and the name window (GDD 6.2). */
   const paused = (): boolean =>
     halted() || dialogue.isOpen() || nameWindow.isOpen() || notes.isOpen() || fakeAlert.isOpen();
@@ -683,7 +696,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   });
 
   // Level 4 (GDD 8.4): the world is as wide as the window; the canvas follows the logical width.
-  const inLevel4 = (): boolean => levelOpen() && gs.level() === 4;
+  const inLevel4 = (): boolean =>
+    levelOpen() && (gs.level() === 4 || (gs.level() === 9 && room.current.view()?.level9?.room === 2));
+  /** Levels that follow the window width (4, and room 2 of level 9): the window is read from the start. */
+  const readsWindow = (): boolean => levelOpen() && (gs.level() === 4 || gs.level() === 9);
+  let freeOn = false;
   const windowMetrics = (): WindowMetrics => {
     const size = services.viewport.size();
     return {
@@ -706,6 +723,11 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   let canvasW: number = LOGICAL_WIDTH;
   function syncCanvas(): void {
     syncAlert();
+    const wantFree = inLevel4();
+    if (wantFree !== freeOn) {
+      freeOn = wantFree;
+      stage.setFreeWidth(wantFree);
+    }
     const v = inLevel4() ? room.current.view()?.level4 : null;
     if (!v) {
       if (canvasW !== LOGICAL_WIDTH) {
@@ -770,7 +792,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   // A hidden tab gets no animation frames: its unwatched time still counts (never in manual mode).
   if (!(test?.manual ?? false)) {
     services.clock.every(1000, () => {
-      if (!inLevel6() || !room.current.poll) return;
+      if (!(inLevel6() || inLeverRoom()) || !room.current.poll) return;
       handleLevelEvents(room.current.poll());
       syncLevel6();
     });
@@ -940,7 +962,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         ? null
         : musicFor(screen, gs.level()),
     );
-    stage.setFreeWidth(screen === 'level' && gs.level() === 4);
+    freeOn = screen === 'level' && gs.level() === 4;
+    stage.setFreeWidth(freeOn);
     // In level 6 the tabs are told apart by the pair logic, not by the election of tab 'main'.
     leader.setExclusive(!(tabB || (screen === 'level' && gs.level() === 6)));
     if (screen === 'level') {
@@ -955,7 +978,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       hints.start(levelHints(gs.level(), gs.save().checkpoint));
       bubbles.hide();
       hintBubbles.hide();
-      if (gs.level() === 4) handleLevelEvents(room.current.setWindow(windowMetrics()));
+      if (gs.level() === 4 || gs.level() === 9) handleLevelEvents(room.current.setWindow(windowMetrics()));
     }
     syncCanvas();
     syncLevel6();
@@ -1049,7 +1072,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
   });
   syncScreen();
   services.viewport.onResize(() => {
-    if (!inLevel4()) return;
+    if (!readsWindow()) return;
     handleLevelEvents(room.current.setWindow(windowMetrics()));
     syncCanvas();
   });
@@ -1164,10 +1187,14 @@ function hintStep(
     | 'gravity'
     | 'name'
     | 'loop'
-    | 'dodge',
+    | 'dodge'
+    | 'wall'
+    | 'lever',
   level: number | null,
 ): HintStep {
-  if (id === 'dodge' || (level === 9 && id === 'title')) return L09_HINTS[id];
+  if (id === 'dodge' || id === 'wall' || id === 'lever' || (level === 9 && id === 'title')) {
+    return L09_HINTS[id];
+  }
   if (id === 'echo') return L07_HINTS.echo;
   if (id === 'gravity' || id === 'name' || id === 'loop') return L08_HINTS[id];
   if (id === 'open' || id === 'gate' || id === 'bridge') return L06_HINTS[id];

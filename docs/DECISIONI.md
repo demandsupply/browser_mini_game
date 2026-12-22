@@ -318,3 +318,10 @@ Prese durante la stesura del piano sui punti lasciati aperti in `SINTESI.md` ("c
 - Decisione: (1) Il livello è una sequenza di stanze con checkpoint `r1`, `r1t2`, `r2`…`r6`; le stanze 2-6 sono segnaposto (stanza vuota senza uscita, `TODO(F23)`/`TODO(F24)`/`TODO(F24B)`). (2) Bulloni, onde d'urto e ondate sono logica pura in `entities/king.ts` (traiettoria in forma chiusa); i numeri stanno in `LEVEL9` (`config.ts`), con i flag di ripiego `aidFromStart` e `mirrorAlways` a `false`. (3) Il titolo e il tastierino del livello 3 sono riusati con `TitleView.scrollKey`; ricaricando durante la prova 2 si riparte da `r1t2` con lo stesso codice. (4) Il disegno sta in `l09/view.ts`, chiamato da `LevelScene` (che riusa le celle di tubo, tastierino, cancello e porta del livello 3). (5) `entity('room')` espone anche `phase`, per il bot e2e; l'e2e rileva i colpi dalla fase `hit` di `entity('wave')`, perché i fumetti di livello non finiscono in `events()`. (6) Il bot (`l09/route.ts`) supera le tre ondate senza ripiego: `aidFromStart` resta `false`.
 - Motivazione: criteri PIANO §5 F22 senza inventare contenuti.
 - Conseguenze: `src/config.ts`, `src/game/entities/king.ts`, `src/game/levels/l09/*`, `src/game/room.ts`, `src/game/levels/l03/logic.ts`, `src/app.ts`, `src/scenes/LevelScene.ts`, `e2e/l09.spec.ts`, screenshot `l9-arena`.
+
+## D-051 — F23: livello 9 parte B, stanze 2 e 3
+- Data: 2026-12-22 · Fase: F23 · Tipo: autonoma
+- Contesto: GDD §8.9 e PIANO §5 F23.
+- Decisione: la stanza 2 riusa la logica del Muro Reale del livello 4 (estratta/parametrizzata in `l04/logic.ts`) con la gestione del viewport come in F14; la stanza 3 usa la leva "non guardare": la seconda pagina del contesto che pubblica `looking` vale come sguardo, il tasto C vale come "non guardo" dopo l'aiuto; in tempo reale la pagina non guardata sposta Re Bullone senza `step`. Le stanze 4-6 restano segnaposto (F24/F24B).
+- Motivazione: criteri PIANO §5 F23 senza inventare contenuti.
+- Conseguenze: `src/game/levels/l09/*`, `l04/logic.ts`, `src/config.ts`, `src/app.ts`, `src/game/room.ts`, `e2e/l09-r23.spec.ts`, screenshot `l9-lever`.
