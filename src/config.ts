@@ -304,6 +304,7 @@ export const LEVEL_SKY: Readonly<Record<number, number>> = {
   5: 0x4a4e69,
   6: 0x4a4e69,
   7: 0x4a4e69,
+  8: 0x0b0f14,
 };
 
 /** GDD 8.2: level 2 numbers (ticks unless noted; positions in stage px). */
@@ -507,5 +508,41 @@ export const LEVEL7 = {
       /** Facing flips every `every` ticks. */
       turn: { every: 120 },
     },
+  },
+} as const;
+
+/** Level 8, "Sorgente" (GDD 8.8): the code tower. Positions in px unless noted. */
+export const LEVEL8 = {
+  /** Code cells: 8 x 16 px (VT323). */
+  cellW: 8,
+  cellH: 16,
+  cols: 64,
+  rows: 64,
+  /** Pip starts here (left of the hitbox), standing on the floor. */
+  spawnX: 16,
+  /** Row of the floor bar, of the two barriers and the gaps (first and last column, inclusive). */
+  floorRow: 63,
+  doorBarrier: { row: 36, gap0: 40, gap1: 47 },
+  cageBarrier: { row: 19, gap0: 26, gap1: 33 },
+  /** Exit door `D`: x, first row (two rows tall). */
+  exit: { x: 240, row: 14 },
+  /** The values the gravity can have (console and landing). */
+  gravityValues: [1400, 700],
+  /** Highlight of the editable values: alpha range and period (ticks). */
+  pulse: { min: 0.4, max: 0.8, periodTicks: 120 },
+  /** Rewriting animation of a value (0.3 s). */
+  rewriteTicks: 18,
+  /** Font size that gives 8 px cells with VT323. */
+  fontSize: 20,
+  colors: {
+    background: 0x0b0f14,
+    floor: 0x1c2430,
+    text: '#d6deeb',
+    keyword: '#ff6b8b',
+    string: '#ffd580',
+    number: '#7fdbca',
+    comment: '#637777',
+    door: 0xff6b8b,
+    cage: 0x7fdbca,
   },
 } as const;

@@ -1,6 +1,6 @@
 {
   "versione": 1,
-  "fase": "F20",
+  "fase": "F21",
   "passo": "inizio",
   "passo_rientro": null,
   "ciclo_review": 0,
@@ -10,7 +10,7 @@
   "giri_fase": 6,
   "giri_senza_progresso": 0,
   "ultimo_errore": null,
-  "ultimo_esito": "orchestratore: chiusura F19 (squash, tag, push), avanti a F20",
+  "ultimo_esito": "orchestratore: chiusura F20 (squash, tag fase-F20)",
   "fasi_completate": [
     "F01",
     "F02",
@@ -33,7 +33,8 @@
     "F16",
     "F17",
     "F18",
-    "F19"
+    "F19",
+    "F20"
   ],
   "fasi_saltate": [],
   "quarantene": [],
@@ -42,5 +43,5 @@
     "url": null
   },
   "finito": false,
-  "aggiornato": "2026-12-22T00:56:22.971Z"
+  "aggiornato": "2026-12-22T01:19:01.210Z"
 }

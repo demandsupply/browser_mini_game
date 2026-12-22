@@ -49,6 +49,7 @@ import { L07_HINTS } from './game/levels/l07/data';
 import { createLevel5 } from './game/levels/l05/logic';
 import { createLevel6 } from './game/levels/l06/logic';
 import { createLevel7 } from './game/levels/l07/logic';
+import { createLevel8 } from './game/levels/l08/logic';
 import { createLevel6Single } from './game/levels/l06/single';
 import { mountLevel6Panel } from './dom/ui/level6-panel';
 import { mountFakeAlert } from './dom/ui/fake-alert';
@@ -277,6 +278,9 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         bubbleTicks,
       });
     }
+    if (gs.level() === 8) {
+      return createLevel8({ playerName: () => gs.save().name ?? i18n.t('ui.name.default') });
+    }
     return createTestRoom();
   });
   const glitchDirector = createGlitchDirector({
@@ -419,8 +423,12 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       return { x: p.x + (PHYSICS.hitboxW * LEVEL2.physicsScale) / 2, y: p.y - STAGE.headerHeight };
     }
     const camX = room.current.view()?.cameraX ?? 0;
+    const camY = room.current.view()?.cameraY ?? 0;
     const fit = stage.canvasFit();
-    return { x: (p.x + PHYSICS.hitboxW / 2 - Math.round(camX)) * zoom * fit, y: p.y * zoom * fit };
+    return {
+      x: (p.x + PHYSICS.hitboxW / 2 - Math.round(camX)) * zoom * fit,
+      y: (p.y - Math.round(camY)) * zoom * fit,
+    };
   };
   /** Hints go to the top of the stage while Pip is outside the canvas (GDD 7.3). */
   const hintAnchor = (): { x: number; y: number } | null =>
@@ -926,6 +934,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       if (start.loaded && gs.level() === 5) gs.countReload();
       room.reset();
       levelTicks = 0;
+      if (gs.level() === 8) consoleMessages.once('console.l08.shortcut');
       hints.start(levelHints(gs.level(), gs.save().checkpoint));
       bubbles.hide();
       hintBubbles.hide();
@@ -989,7 +998,7 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
         store.reset();
         services.nav.reload();
       },
-      level8: () => null,
+      level8: () => room.current.level8Hooks?.() ?? null,
     }),
   );
   if (gs.screen() === 'post') {

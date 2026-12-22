@@ -12,7 +12,7 @@ const MAX_BLOCKS = 4;
 
 export interface GlitchFx {
   /** `scrollX` is the horizontal scroll of the level camera (the jitter is added to it). */
-  apply(frame: GlitchFrame, scrollX?: number): void;
+  apply(frame: GlitchFrame, scrollX?: number, scrollY?: number): void;
   destroy(): void;
 }
 
@@ -61,8 +61,8 @@ export function createGlitchFx(scene: Phaser.Scene): GlitchFx {
     .setVisible(false);
 
   return {
-    apply(f, scrollX = 0) {
-      cam.setScroll(scrollX - f.jitterX, 0);
+    apply(f, scrollX = 0, scrollY = 0) {
+      cam.setScroll(scrollX - f.jitterX, scrollY);
       band.setVisible(f.scanline !== null);
       if (f.scanline) {
         band.setPosition(f.scanline.dx, f.scanline.y);

@@ -5,6 +5,7 @@ import {
   LEVEL4,
   LEVEL5,
   LEVEL7,
+  LEVEL8,
   LEVEL_SKY,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
@@ -16,8 +17,17 @@ import type { TextKey } from '../i18n/keys';
 import type { Level4View, LevelView } from '../game/room';
 import { L04_Y } from '../game/levels/l04/data';
 import { PLATE_A_CELL, PLATE_B_CELL } from '../game/levels/l07/data';
+import { tokenize, type TokenKind } from '../game/levels/l08/code';
+import {
+  barrierRects,
+  CAGE_BARRIER,
+  DOOR_BARRIER,
+  EXIT_RECT,
+  FLOOR_RECT,
+  gapRect,
+} from '../game/levels/l08/data';
 import { createGlitchFx, type GlitchFx } from '../render/glitch-fx';
-import { FONT_TITLE } from '../render/fonts';
+import { FONT_TEXT, FONT_TITLE } from '../render/fonts';
 import { TUBE_COL } from '../game/levels/l03/data';
 import { BRIDGE } from '../game/levels/l05/data';
 import type { SceneBridge } from './bridge';
@@ -88,6 +98,12 @@ interface Built {
     banner: Phaser.GameObjects.Text;
     echoes: Phaser.GameObjects.Image[];
     ancestors: Phaser.GameObjects.Image[];
+  } | null;
+  /** Level 8: the text of each code line (rebuilt when it changes), the value highlight, the door and the cage. */
+  l8: {
+    lines: { segs: Phaser.GameObjects.Text[]; shown: string; box: Phaser.GameObjects.Rectangle }[];
+    door: Phaser.GameObjects.Container;
+    cage: Phaser.GameObjects.Graphics;
   } | null;
   l4: {
     g: Phaser.GameObjects.Graphics;
@@ -168,6 +184,7 @@ export class LevelScene extends Phaser.Scene {
       l5: null,
       l6: null,
       l7: null,
+      l8: null,
       l4: null,
     };
     const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
@@ -179,6 +196,10 @@ export class LevelScene extends Phaser.Scene {
       for (let x = 0; x < LOGICAL_WIDTH; x += TILE) {
         add(this.add.image(x, (rows - 1) * TILE, 'tile_ground_top').setOrigin(0, 0));
       }
+      return b;
+    }
+    if (view.level8) {
+      b.l8 = this.buildLevel8(view.level8, add);
       return b;
     }
     const map = view.map;
@@ -257,6 +278,103 @@ export class LevelScene extends Phaser.Scene {
       }
     }
     return b;
+  }
+
+  /** Level 8: floor, barriers with their door and cage; the code text is placed by `drawLevel8`. */
+  private buildLevel8(
+    v: NonNullable<LevelView['level8']>,
+    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
+  ): NonNullable<Built['l8']> {
+    const C = LEVEL8.colors;
+    const style = (color: string): Phaser.Types.GameObjects.Text.TextStyle => ({
+      fontFamily: FONT_TEXT,
+      fontSize: `${String(LEVEL8.fontSize)}px`,
+      color,
+    });
+    const rect = (r: { x: number; y: number; w: number; h: number }, color: number, alpha = 1) =>
+      add(this.add.rectangle(r.x, r.y, r.w, r.h, color, alpha).setOrigin(0, 0).setDepth(0));
+    rect(FLOOR_RECT, C.floor);
+    for (const bar of [DOOR_BARRIER, CAGE_BARRIER]) {
+      for (const r of barrierRects(bar)) {
+        add(
+          this.add
+            .text(r.x, r.y, '/'.repeat(r.w / LEVEL8.cellW), style(C.comment))
+            .setOrigin(0, 0)
+            .setDepth(1),
+        );
+      }
+    }
+    const doorRect = gapRect(DOOR_BARRIER);
+    const door = add(
+      this.add
+        .container(doorRect.x, doorRect.y, [
+          this.add.rectangle(0, 0, doorRect.w, doorRect.h, C.door).setOrigin(0, 0),
+          this.add.text(doorRect.w / 2, doorRect.h / 2, 'DOOR', style('#0b0f14')).setOrigin(0.5, 0.5),
+        ])
+        .setDepth(2),
+    );
+    const cageRect = gapRect(CAGE_BARRIER);
+    const cage = add(this.add.graphics().setDepth(2));
+    cage.fillStyle(C.cage, 1);
+    for (let x = cageRect.x + 1; x < cageRect.x + cageRect.w; x += 8) {
+      cage.fillRect(x, cageRect.y, 2, cageRect.h);
+    }
+    cage.fillRect(cageRect.x, cageRect.y + 6, cageRect.w, 2);
+    add(this.add.image(EXIT_RECT.x, EXIT_RECT.y, 'obj_door').setOrigin(0, 0).setDepth(1));
+    return {
+      lines: v.lines.map(() => ({
+        segs: [],
+        shown: '',
+        box: add(this.add.rectangle(0, 0, 0, LEVEL8.cellH, 0xffffff, 0.4).setOrigin(0, 0).setDepth(1)),
+      })),
+      door,
+      cage,
+    };
+  }
+
+  private drawLevel8(view: LevelView, built: Built, ticks: number): void {
+    const v = view.level8;
+    const l8 = built.l8;
+    if (!v || !l8) return;
+    const C = LEVEL8.colors;
+    const color: Record<TokenKind, string> = {
+      text: C.text,
+      keyword: C.keyword,
+      string: C.string,
+      number: C.number,
+    };
+    v.lines.forEach((line, i) => {
+      const slot = l8.lines[i];
+      if (!slot) return;
+      if (slot.shown !== line.text) {
+        for (const o of slot.segs) o.destroy();
+        slot.shown = line.text;
+        slot.segs = tokenize(line.text)
+          .filter((t) => t.kind !== 'text' || t.text.trim() !== '')
+          .map((t) =>
+            this.add
+              .text((line.col + t.at) * LEVEL8.cellW, line.row * LEVEL8.cellH, t.text, {
+                fontFamily: FONT_TEXT,
+                fontSize: `${String(LEVEL8.fontSize)}px`,
+                color: color[t.kind],
+              })
+              .setOrigin(0, 0)
+              .setDepth(2),
+          );
+      }
+      slot.box.setVisible(line.editable);
+      if (line.editable) {
+        const P = LEVEL8.pulse;
+        const phase = (ticks % P.periodTicks) / P.periodTicks;
+        const a = P.min + ((P.max - P.min) * (1 - Math.cos(phase * 2 * Math.PI))) / 2;
+        slot.box
+          .setPosition((line.col + line.valueStart) * LEVEL8.cellW, line.row * LEVEL8.cellH)
+          .setSize(line.valueLen * LEVEL8.cellW, LEVEL8.cellH)
+          .setAlpha(a * 0.5);
+      }
+    });
+    l8.door.setVisible(!v.doorOpen);
+    l8.cage.setVisible(!v.cageOpen);
   }
 
   /** Level 5: the objects are created empty and placed by `drawLevel5`. */
@@ -753,7 +871,7 @@ export class LevelScene extends Phaser.Scene {
 
     if (view) this.drawView(view, built, ticks);
     this.drawTexts(view);
-    this.fx?.apply(bridge.glitch(), view ? Math.round(view.cameraX) : 0);
+    this.fx?.apply(bridge.glitch(), view ? Math.round(view.cameraX) : 0, view?.cameraY ?? 0);
   }
 
   private drawView(view: LevelView, built: Built, ticks: number): void {
@@ -762,6 +880,7 @@ export class LevelScene extends Phaser.Scene {
     this.drawLevel5(view, built);
     this.drawLevel6(view, built);
     this.drawLevel7(view, built, ticks);
+    this.drawLevel8(view, built, ticks);
     for (const [id, img] of built.blocks) {
       img.setTexture(view.usedBlocks.has(id) ? 'tile_coinblock_used' : 'tile_coinblock');
     }

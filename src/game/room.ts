@@ -5,6 +5,7 @@ import type { TileMap } from '../core/map/parseMap';
 import type { CollisionWorld } from '../core/physics/collide';
 import type { TextKey } from '../i18n/keys';
 import type { GhostRecording } from '../core/save/schema';
+import type { Level8Hooks } from '../console-api/pip';
 import type { PipState } from './entities/pip';
 
 /** Things a level asks the application to do (sound, saving, dialogues). */
@@ -77,6 +78,8 @@ export interface LevelView {
   readonly checkpoints: readonly { readonly col: number; readonly row: number; readonly active: boolean }[];
   readonly flag: { readonly col: number; readonly row: number } | null;
   readonly cameraX: number;
+  /** Vertical scroll in px (level 8 only; 0 when absent). */
+  readonly cameraY?: number;
   readonly coins: number;
   readonly pose: 'normal' | 'look';
   /** Ticks since `l01.clear` appeared, or `null` while the cartel is not on screen. */
@@ -99,6 +102,26 @@ export interface LevelView {
   readonly level6: Level6View | null;
   /** Extra drawing data of level 7, `null` elsewhere. */
   readonly level7: Level7View | null;
+  /** Extra drawing data of level 8, absent elsewhere. */
+  readonly level8?: Level8View | null;
+}
+
+/** What the scene draws for level 8 (GDD 8.8). */
+export interface Level8View {
+  readonly lines: readonly {
+    readonly n: number;
+    readonly row: number;
+    readonly col: number;
+    /** Text shown now (name substituted, rewrite animation applied). */
+    readonly text: string;
+    readonly editable: boolean;
+    /** Start and length (in cells) of the editable value inside `text`. */
+    readonly valueStart: number;
+    readonly valueLen: number;
+  }[];
+  readonly doorOpen: boolean;
+  readonly cageOpen: boolean;
+  readonly gravity: number;
 }
 
 /** What the scene draws for level 7 (GDD 8.7). */
@@ -279,6 +302,8 @@ export interface Room {
   poll?(): LevelEvent[];
   /** Room cleanup (timers and bus subscriptions); optional. */
   dispose?(): void;
+  /** Console hooks of level 8 (GDD 7.6); absent elsewhere. */
+  level8Hooks?(): Level8Hooks | null;
   /** State of a named entity for the test API, or `null`. */
   entity(name: string): Record<string, unknown> | null;
 }

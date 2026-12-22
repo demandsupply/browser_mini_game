@@ -1,0 +1,86 @@
+/** Level 8 data (GDD 8.8): the lines of code of Marco's source, copied from the GDD table. */
+import { LEVEL8 } from '../../../config';
+import type { Rect } from '../../../core/physics/collide';
+
+export type EditId = 'gravity' | 'name' | 'loop';
+
+export interface CodeLine {
+  readonly n: number;
+  readonly row: number;
+  readonly col: number;
+  readonly text: string;
+  /** The editable literal of the line, if any. */
+  readonly edit?: { readonly id: EditId; readonly values: readonly [string, string] };
+}
+
+export const CODE_LINES: readonly CodeLine[] = [
+  { n: 1, row: 60, col: 4, text: 'function finalLevel() {' },
+  {
+    n: 2,
+    row: 57,
+    col: 8,
+    text: 'var GRAVITY = 1400;',
+    edit: { id: 'gravity', values: ['1400', '700'] },
+  },
+  { n: 3, row: 54, col: 8, text: 'var JUMP = 420;' },
+  { n: 4, row: 51, col: 8, text: 'spawnPlayer(2, 62);' },
+  {
+    n: 5,
+    row: 44,
+    col: 12,
+    text: 'if (player.name == "Marco") {',
+    edit: { id: 'name', values: ['"Marco"', '"{name}"'] },
+  },
+  { n: 6, row: 41, col: 34, text: 'openDoor();' },
+  { n: 7, row: 33, col: 40, text: 'drawCredits();' },
+  {
+    n: 8,
+    row: 30,
+    col: 28,
+    text: 'var loop = true;',
+    edit: { id: 'loop', values: ['true', 'false'] },
+  },
+  { n: 9, row: 27, col: 20, text: 'while (loop) {' },
+  { n: 10, row: 24, col: 24, text: 'restartLevel(1);' },
+  { n: 11, row: 16, col: 22, text: 'exitGame();' },
+];
+
+const { cellW, cellH, cols } = LEVEL8;
+
+/** Rectangle of a code line (one-way platform: passable from below). Width is the default text length. */
+export function lineRect(l: CodeLine): Rect {
+  return { x: l.col * cellW, y: l.row * cellH, w: l.text.length * cellW, h: cellH };
+}
+
+/** Floor bar (row 63). */
+export const FLOOR_RECT: Rect = { x: 0, y: LEVEL8.floorRow * cellH, w: cols * cellW, h: cellH };
+
+interface Barrier {
+  readonly row: number;
+  readonly gap0: number;
+  readonly gap1: number;
+}
+
+/** The two solid parts of a barrier (left and right of the gap). */
+export function barrierRects(b: Barrier): Rect[] {
+  const y = b.row * cellH;
+  return [
+    { x: 0, y, w: b.gap0 * cellW, h: cellH },
+    { x: (b.gap1 + 1) * cellW, y, w: (cols - b.gap1 - 1) * cellW, h: cellH },
+  ];
+}
+
+/** The block that fills the gap (door or cage). */
+export function gapRect(b: Barrier): Rect {
+  return { x: b.gap0 * cellW, y: b.row * cellH, w: (b.gap1 - b.gap0 + 1) * cellW, h: cellH };
+}
+
+export const DOOR_BARRIER: Barrier = LEVEL8.doorBarrier;
+export const CAGE_BARRIER: Barrier = LEVEL8.cageBarrier;
+/** Exit door `D`: two rows tall, one tile wide. */
+export const EXIT_RECT: Rect = { x: LEVEL8.exit.x, y: LEVEL8.exit.row * cellH, w: 16, h: 2 * cellH };
+
+/** Lines of the empty tile map used as the identity of the level in the scene. */
+export const L08_MAP: readonly string[] = Array.from({ length: LEVEL8.rows }, () =>
+  '.'.repeat((cols * cellW) / 16),
+);
