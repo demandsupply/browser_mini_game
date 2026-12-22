@@ -127,6 +127,7 @@ export function createLevel7(opts: Level7Options): Level7 {
     if (!hintStarted) {
       hintStarted = true;
       out.push({ t: 'hint-step', id: 'echo' });
+      out.push({ t: 'console', key: 'console.l07', params: { n: echoes.length }, repeat: true });
     }
   }
 
@@ -150,6 +151,7 @@ export function createLevel7(opts: Level7Options): Level7 {
     doorOpen = false;
     cycleTick = 0;
     banner = L.bannerTicks;
+    out.push({ t: 'console', key: 'console.l07', params: { n: echoes.length }, repeat: true });
     if (echoes.length > 0) out.push({ t: 'sfx', key: 'sfx.ghost' });
     if (cycle === 2 && !cycleIntroShown) {
       cycleIntroShown = true;

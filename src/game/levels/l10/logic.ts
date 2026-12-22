@@ -185,7 +185,7 @@ export function createLevel10(opts: Level10Options): Level10 {
         pose = 'wave';
         if (armedNow) return [];
         armedNow = true;
-        return [{ t: 'arm' }, { t: 'hint-step', id: 'close' }];
+        return [{ t: 'arm' }, { t: 'console', key: 'console.l10' }, { t: 'hint-step', id: 'close' }];
       }
       if (key === LOOK_LINE) pose = 'look';
       return [];

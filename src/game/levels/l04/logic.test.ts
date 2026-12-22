@@ -161,7 +161,9 @@ describe('remap and glitch', () => {
     t.skipIntro();
     t.run(5);
     const x = t.level.pip().x;
-    expect(t.level.setWindow(win(760))).toEqual([{ t: 'glitch', trigger: 'resize' }]);
+    expect(t.level.setWindow(win(760)).filter((e) => e.t !== 'console')).toEqual([
+      { t: 'glitch', trigger: 'resize' },
+    ]);
     expect(t.level.pip().x).toBeCloseTo((x * 347) / 585, 6);
     expect(t.level.setWindow(win(760, 701))).toEqual([]);
   });
@@ -331,5 +333,23 @@ describe('checkpoint, approach lines and door guard', () => {
     t.level.setVirtualWidth(1000);
     expect(t.view()?.handle.v).toBe(1000);
     expect(t.level.entity('world')?.mode).toBe('normal');
+  });
+});
+
+describe('console message on the width thresholds (GDD 9.2)', () => {
+  const consoles = (e: readonly LevelEvent[]) => e.filter((x) => x.t === 'console');
+
+  it('prints window.innerWidth when the mode changes, at most once every 2 s', () => {
+    const t = setup(1280);
+    t.skipIntro();
+    t.run(10);
+    const narrow = t.level.setWindow(win(700));
+    expect(consoles(narrow)).toEqual([
+      { t: 'console', key: 'console.l04', params: { n: 700 }, repeat: true },
+    ]);
+    t.run(5);
+    expect(consoles(t.level.setWindow(win(1280)))).toEqual([]);
+    t.run(130);
+    expect(consoles(t.level.setWindow(win(700))).length).toBe(1);
   });
 });

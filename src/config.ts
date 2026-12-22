@@ -289,6 +289,8 @@ export const LEVEL1 = {
   cameraDeadZone: 48,
   /** Dialogue line on which Pip looks at the player and the only glitch fires (GDD 8.1). */
   lookLine: 'l01.twist.05',
+  /** The line shown after `l01.twist.07`: the console message is printed when it appears (GDD 9.2). */
+  consoleLine: 'l01.twist.08',
   /** Checkpoint ids saved in the slot. */
   checkpointId: 'c1',
   flagCheckpointId: 'flag',
@@ -400,6 +402,8 @@ export const LEVEL4 = {
   screenMargin: 40,
   /** The beam takes this many ticks to bend or to straighten (0.4 s). */
   archTicks: 24,
+  /** Minimum gap (ticks, 2 s) between two console messages about the width thresholds (GDD 9.2). */
+  consoleGapTicks: 120,
   /** Lift of the bent beam in px (bottom 232 -> 200). */
   archLift: 32,
   bannerTicks: 90,

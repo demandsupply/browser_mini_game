@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { collectErrors, open, state, step, waitReady } from './helpers/app';
-import { it } from './helpers/i18n';
+import { it, printed } from './helpers/i18n';
 
 const api = 'window.__STILL_HERE_TEST__';
 const QUERY = 'manual=1&fast=1&seed=1&lang=it';
@@ -56,8 +56,15 @@ async function walkTo(page: Page, dir: string, cond: (p: Player) => boolean): Pr
 }
 
 /** Opens tab A, goes to the gate, clicks the link and returns both tabs. */
-async function openBoth(context: BrowserContext): Promise<{ a: Page; b: Page }> {
+async function openBoth(context: BrowserContext, logs?: string[]): Promise<{ a: Page; b: Page }> {
   const a = await context.newPage();
+  const tap = (p: Page): void => {
+    p.on('console', (m) => {
+      if (m.type() === 'log') logs?.push(m.text());
+    });
+  };
+  tap(a);
+  context.on('page', tap);
   await open(a, `?level=6&${QUERY}`);
   await step(a, 100);
   await walkTo(a, 'right', (p) => p.x >= 24 * 16 - 14);
@@ -69,7 +76,16 @@ async function openBoth(context: BrowserContext): Promise<{ a: Page; b: Page }> 
 }
 
 test('level 6: two tabs, gate, transfer, bridge, door and level 7', async ({ context }) => {
-  const { a, b } = await openBoth(context);
+  const logs: string[] = [];
+  const { a, b } = await openBoth(context, logs);
+  // GDD 9.2: the first message from the other tab prints console.l06.
+  await expect
+    .poll(async () => {
+      await step(a, 2);
+      await step(b, 2);
+      return printed(logs, it, 'console.l06');
+    })
+    .toBe(true);
   const errors = collectErrors(b);
   expect(new URL(b.url()).searchParams.get('scheda')).toBe('2');
   expect((await l6(b)).role).toBe('B');

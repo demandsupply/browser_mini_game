@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, open, state, step, waitReady } from './helpers/app';
-import { it } from './helpers/i18n';
+import { captureLogs, collectErrors, open, state, step, waitReady } from './helpers/app';
+import { it, printed } from './helpers/i18n';
 
 const api = 'window.__STILL_HERE_TEST__';
 const QUERY = 'manual=1&fast=1&seed=1&lang=it';
@@ -76,7 +76,9 @@ async function expectBackScene(page: Page): Promise<void> {
 
 test('level 5: key, collapse, window, reload, return scene and door', async ({ page }) => {
   const errors = collectErrors(page);
+  const logs = captureLogs(page);
   await open(page, `?level=5&${QUERY}`);
+  expect(printed(logs, it, 'console.l05')).toBe(false);
   await takeKeyAndGetStuck(page);
   expect((await entity<{ fallen: number }>(page, 'bridge')).fallen).toBe(14);
   expect(await entity<{ open: boolean }>(page, 'alert')).toMatchObject({ open: true });
@@ -88,6 +90,8 @@ test('level 5: key, collapse, window, reload, return scene and door', async ({ p
   await shot(page, 'l5-alert');
   await page.reload();
   await waitReady(page);
+  // GDD 9.2: console.l05 prints after reloading level 5.
+  await expect.poll(() => printed(logs, it, 'console.l05')).toBe(true);
   await expectBackScene(page);
   expect((await entity<{ fallen: number }>(page, 'bridge')).fallen).toBe(0);
   expect((await entity<Key>(page, 'key')).state).toBe('carried');

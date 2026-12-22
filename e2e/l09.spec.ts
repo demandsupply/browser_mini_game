@@ -1,8 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { newRouteMem, routeL9, type RouteObs } from '../src/game/levels/l09/route';
 import { Action } from '../src/core/input';
-import { collectErrors, open, state, step, waitReady } from './helpers/app';
-import { it } from './helpers/i18n';
+import { captureLogs, collectErrors, open, state, step, waitReady } from './helpers/app';
+import { it, printed } from './helpers/i18n';
 import {
   armRoom4,
   checkpoint as checkpointOf,
@@ -240,7 +240,15 @@ async function playRoom6(page: Page): Promise<void> {
 
 test('level 9, room 6: the throne, the line, the bow and the exit to level 10', async ({ page }) => {
   const errors = collectErrors(page);
+  const logs = captureLogs(page);
   await open(page, `?level=9&checkpoint=r6&${QUERY}&lang=it`);
+  // GDD 9.2: console.l09 prints on entering room 6.
+  await expect
+    .poll(async () => {
+      await step(page, 2);
+      return printed(logs, it, 'console.l09');
+    })
+    .toBe(true);
   await playRoom6(page);
   expect((await state(page)).level).toBe(10);
   expect(errors).toEqual([]);

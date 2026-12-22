@@ -57,12 +57,32 @@ for (const f of walk('src')) {
     if (!used.has(m[2])) used.set(m[2], f);
   }
 }
+// Keys written as plain string literals (level data, event payloads) count as used too.
+const literal = new Set();
+const patterns = [];
+for (const f of walk('src')) {
+  if (
+    f.startsWith(path.join('src', 'i18n') + path.sep) ||
+    f.startsWith(path.join('src', 'testing') + path.sep)
+  )
+    continue;
+  for (const m of read(f).matchAll(/(['"`])([a-z0-9_]+(?:\.[a-z0-9_]+)+)\1/g)) literal.add(m[2]);
+  // Keys built from a template literal (`l01.twist.${n}`): the interpolation matches one key segment.
+  for (const m of read(f).matchAll(/`([^`\n]*\$\{[^`\n]*)`/g)) {
+    const shape = m[1].replace(/\$\{[^}]*\}/g, '\0');
+    if (/^[a-z0-9_]+\.[a-z0-9_.\0]*$/.test(shape)) {
+      patterns.push(new RegExp(`^${shape.replaceAll('.', '\\.').replaceAll('\0', '[a-z0-9_]+')}$`));
+    }
+  }
+}
 for (const [k, f] of used) {
   if (!(k in it)) errors.push(`${f}: chiave inesistente "${k}"`);
 }
 
 const allow = new Set(JSON.parse(read('scripts/i18n-allow-unused.json')));
-const unused = Object.keys(it).filter((k) => !used.has(k) && !allow.has(k));
+const unused = Object.keys(it).filter(
+  (k) => !used.has(k) && !literal.has(k) && !patterns.some((p) => p.test(k)) && !allow.has(k),
+);
 
 function strictActive() {
   try {

@@ -308,6 +308,7 @@ export function createLevel1(opts: Level1Options): Room {
         look = true;
         return [{ t: 'glitch', trigger: 'turn' }];
       }
+      if (phase === 'dialogue1' && key === L.consoleLine) return [{ t: 'console', key: 'console.l01' }];
       return [];
     },
     dialogueDone() {

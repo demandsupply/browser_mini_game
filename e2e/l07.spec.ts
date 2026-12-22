@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, open, state, step, waitReady } from './helpers/app';
+import { captureLogs, collectErrors, open, state, step, waitReady } from './helpers/app';
+import { it, printed } from './helpers/i18n';
 import { GUIDED_A, GUIDED_B, SOLUTION_DOOR } from '../src/game/levels/l07/data';
 import type { Rle } from '../src/core/input';
 
@@ -55,6 +56,7 @@ test('level 7: the bot plays the three cycles of the GDD and the echoes survive 
   page,
 }) => {
   const errors = collectErrors(page);
+  const logs = captureLogs(page);
   await open(page, `?level=7&${QUERY}`);
   await step(page, 2);
   await expect
@@ -67,7 +69,10 @@ test('level 7: the bot plays the three cycles of the GDD and the echoes survive 
   // Cycle 1: onto plate A.
   await play(page, GUIDED_A);
   expect(await entity<{ pressed: boolean }>(page, 'plateA')).toEqual({ pressed: true });
+  // GDD 9.2: console.l07 prints at the start of each cycle with the number of echoes.
+  expect(printed(logs, it, 'console.l07', 0)).toBe(true);
   await pressR(page);
+  expect(printed(logs, it, 'console.l07', 1)).toBe(true);
   expect((await st(page)).checkpoint).toBe('cycle');
   expect(((await state(page)) as unknown as { ghosts: number }).ghosts).toBe(1);
   await skip(page);

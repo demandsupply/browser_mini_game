@@ -68,6 +68,7 @@ describe('level 1 flag sequence', () => {
     expect(room.view()?.pose).toBe('normal');
     expect(room.dialogueLine('l01.twist.04')).toEqual([]);
     expect(room.dialogueLine('l01.twist.05')).toEqual([{ t: 'glitch', trigger: 'turn' }]);
+    expect(room.dialogueLine('l01.twist.08')).toEqual([{ t: 'console', key: 'console.l01' }]);
     expect(room.view()?.pose).toBe('look');
   });
 

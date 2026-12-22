@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { newRouteMem, routeL3, type RouteMem, type RouteObs } from '../src/game/levels/l03/route';
 import { Action } from '../src/core/input';
-import { collectErrors, open, state, step, waitReady } from './helpers/app';
-import { en, it } from './helpers/i18n';
+import { captureLogs, collectErrors, open, state, step, waitReady } from './helpers/app';
+import { en, it, printed } from './helpers/i18n';
 
 const api = 'window.__STILL_HERE_TEST__';
 const QUERY = 'manual=1&fast=1&seed=1';
@@ -87,8 +87,10 @@ test('level 3: the bot hides from the light, climbs, reads the code and leaves b
   page,
 }) => {
   const errors = collectErrors(page);
+  const logs = captureLogs(page);
   await open(page, `?level=3&${QUERY}&lang=it`);
   expect((await state(page)).level).toBe(3);
+  expect(printed(logs, it, 'console.l03')).toBe(false);
   expect(await page.title()).toBe(it('titolo.level').replace('{n}', '3'));
   const iconBefore = await favicon(page);
 
@@ -103,6 +105,8 @@ test('level 3: the bot hides from the light, climbs, reads the code and leaves b
 
   const run = await toTitle(page);
   expect(run.nook).toBe(true);
+  // GDD 9.2: console.l03 prints when Pip enters the tube.
+  expect(printed(logs, it, 'console.l03')).toBe(true);
   expect((await player(page)).where).toBe('title');
   await expect(page.getByTestId('keypad')).toBeVisible();
   await shot(page, 'l3-keypad');

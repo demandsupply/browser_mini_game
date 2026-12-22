@@ -603,7 +603,8 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
           eventLog.push('music:major');
           break;
         case 'console':
-          consoleMessages.once(e.key);
+          if (e.repeat === true) consoleMessages.say(e.key, e.params);
+          else consoleMessages.once(e.key, e.params);
           break;
         case 'bubble':
           bubbles.show(e.key, {}, e.at === 'pip' ? pipAnchor : undefined, undefined, e.ticks);
@@ -1074,12 +1075,17 @@ export function startApp(deps: { services: Services; test: TestOptions | null; a
       pageLoad = false;
       levelStart = start;
       if (start.loaded && gs.level() === 5) gs.countReload();
+      if (start.loaded && gs.level() === 5) consoleMessages.once('console.l05');
       room.reset();
       levelTicks = 0;
       if (gs.level() === 8) consoleMessages.once('console.l08.shortcut');
       hints.start(levelHints(gs.level(), gs.save().checkpoint));
       bubbles.hide();
       hintBubbles.hide();
+      // GDD 7.5: reopening a saved level shows Pip's welcome-back line (levels 5 and 10 have their own).
+      if (start.loaded && gs.save().checkpoint !== null && gs.level() !== 5 && gs.level() !== 10) {
+        bubbles.show('sys.welcome_back.01', {}, pipAnchor);
+      }
       if (gs.level() === 4 || gs.level() === 9) handleLevelEvents(room.current.setWindow(windowMetrics()));
     }
     syncCanvas();

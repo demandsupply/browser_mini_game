@@ -26,3 +26,10 @@ export function keysOf(lang: 'it' | 'en', prefix: string): string[] {
   >;
   return Object.keys(dict).filter((k) => k.startsWith(prefix));
 }
+
+/** True if one of the console `logs` contains the first line of `key` (`{n}` replaced). */
+export function printed(logs: readonly string[], tr: Tr, key: string, n?: number): boolean {
+  const first = tr(key).split('\\n')[0] ?? '';
+  const text = n === undefined ? first : first.replace('{n}', String(n));
+  return logs.some((l) => l.includes(text));
+}

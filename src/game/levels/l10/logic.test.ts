@@ -56,7 +56,7 @@ describe('level 10', () => {
     r.dialogueLine('l10.03');
     expect(r.view()?.pose).toBe('look');
     const ev = r.dialogueLine('l10.12');
-    expect(ev).toEqual([{ t: 'arm' }, { t: 'hint-step', id: 'close' }]);
+    expect(ev).toEqual([{ t: 'arm' }, { t: 'console', key: 'console.l10' }, { t: 'hint-step', id: 'close' }]);
     expect(r.view()?.pose).toBe('wave');
     expect(r.dialogueLine('l10.12')).toEqual([]);
   });

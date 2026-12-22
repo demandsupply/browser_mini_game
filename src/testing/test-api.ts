@@ -90,6 +90,7 @@ export function attach(app: App): void {
         name: save.name,
         lang: save.lang,
         levelState: save.levelState,
+        notesFound: [...save.notesFound],
         ghosts: save.ghosts.length,
         settings: save.settings,
         tick: app.ticks(),

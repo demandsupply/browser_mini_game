@@ -70,6 +70,8 @@ export function createLevel4(opts: Level4Options): Level4 {
   let fading = 0;
   let noteShown = false;
   const said = new Set<TextKey>();
+  let lastMode: WidthMode | null = null;
+  let lastConsoleTick = -Infinity;
   let arched = false;
   const pending: LevelEvent[] = [];
 
@@ -99,6 +101,12 @@ export function createLevel4(opts: Level4Options): Level4 {
   function applyWidth(out: LevelEvent[]): void {
     const newW = freeWidthLayout(effectiveW(), metrics.h).worldWidth;
     tight = mode() === 'wide';
+    const nowMode = mode();
+    if (lastMode !== null && nowMode !== lastMode && ticks - lastConsoleTick >= L.consoleGapTicks) {
+      lastConsoleTick = ticks;
+      out.push({ t: 'console', key: 'console.l04', params: { n: metrics.w }, repeat: true });
+    }
+    lastMode = nowMode;
     if (newW !== W) {
       const old = W;
       W = newW;

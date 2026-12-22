@@ -305,6 +305,7 @@ export function createLevel6(opts: Level6Options): Level6 {
         break;
       case 'hello':
         forceWall = false;
+        push({ t: 'console', key: 'console.l06' });
         if (role === 'A' && pipIn === 'A' && !openedShown) {
           openedShown = true;
           say('l06.opened.01');

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, open, state, step, waitReady } from './helpers/app';
+import { it } from './helpers/i18n';
 
 const api = 'window.__STILL_HERE_TEST__';
 const QUERY = 'manual=1&fast=1&seed=1&lang=it';
@@ -155,6 +156,8 @@ async function climbRoom5(page: Page, echoes: number): Promise<void> {
   // The note N6 opens by itself when Pip walks over it.
   await walkUntil(page, (p) => p.x + 5 >= 29 * 16 + 6);
   await expect(page.getByTestId('note')).toBeVisible();
+  await expect(page.getByTestId('note-text')).toHaveText(it('note.n6.body').replaceAll('\\n', '\n'));
+  expect(await ev<string[]>(page, `${api}.state().notesFound`)).toContain('n6');
   await page.getByTestId('note-close').click();
   await step(page, 2);
   await walkUntil(page, (p) => p.x + 5 >= 29 * 16 + 6);

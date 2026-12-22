@@ -68,3 +68,12 @@ export function hold(page: Page, actions: string[]): Promise<void> {
     (window as unknown as ApiWindow).__STILL_HERE_TEST__?.hold(a);
   }, actions);
 }
+
+/** Collects the text of every `console.log` of the page (GDD 9.2 messages). */
+export function captureLogs(page: Page): string[] {
+  const logs: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'log') logs.push(m.text());
+  });
+  return logs;
+}

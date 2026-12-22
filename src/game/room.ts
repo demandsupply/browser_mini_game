@@ -21,8 +21,16 @@ export type LevelEvent =
   | { readonly t: 'glitch'; readonly trigger: 'turn' | 'resize' | 'calm' }
   /** Level 9: the music goes to the major theme after the bow of Bolt King (GDD 5.4). */
   | { readonly t: 'music'; readonly theme: 'major' }
-  /** Prints a message of the browser console once (GDD 7.6). */
-  | { readonly t: 'console'; readonly key: 'console.l09' }
+  /**
+   * Prints a message of the browser console (GDD 9.2): once per page load, unless `repeat` is set
+   * (level 4 thresholds, level 7 cycles).
+   */
+  | {
+      readonly t: 'console';
+      readonly key: TextKey;
+      readonly params?: Readonly<Record<string, number>>;
+      readonly repeat?: boolean;
+    }
   /** A bubble with a fixed lifetime; in the top of the stage, or above Pip with `at: 'pip'`. */
   | { readonly t: 'bubble'; readonly key: TextKey; readonly ticks: number; readonly at?: 'pip' }
   /** Result of a code typed in the keypad (level 3). */

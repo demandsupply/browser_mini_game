@@ -249,6 +249,7 @@ export function createLevel3(opts: Level3Options): Level3 {
         pip = { ...pip, x: tubeX, vx: 0, vy: 0 };
         out.push(
           { t: 'sfx', key: 'sfx.whoosh' },
+          { t: 'console', key: 'console.l03' },
           { t: 'save', checkpoint: 'title', levelState: stateNow(false) },
           { t: 'hint-step', id: null },
         );
